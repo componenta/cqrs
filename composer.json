@@ -16,7 +16,7 @@
         "componenta/config": "^4.0",
         "componenta/di": "^6.0",
         "componenta/identity": "^1.1.0",
-        "componenta/reflection": "^3.0",
+        "componenta/reflection": "^3.1",
         "psr/clock": "^1.0",
         "psr/container": "^2.0"
     },
@@ -45,6 +45,7 @@
     "extra": {
         "branch-alias": {
             "dev-main": "5.0.x-dev",
+            "dev-refactor/unified-reflection": "5.0.x-dev",
             "dev-fix/callback-dependency-baseline-2026-11-26": "5.0.x-dev"
         },
         "componenta": {

@@ -1,0 +1,52 @@
+name: Unified Reflection integration
+
+on:
+  push:
+    branches: ['refactor/unified-reflection']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.5.13', '8.5']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: componenta/reflection
+          ref: 6e3cae03ccba2548b648e0d679ce83585a6eb177
+          path: .dependencies/reflection
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: componenta/di
+          ref: 1526127367180081f2be1945ce11ec289c7e7a3b
+          path: .dependencies/di
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: componenta/identity
+          ref: 3feb94e0d64956ecdf7b22abed4a8bd9f597abeb
+          path: .dependencies/identity
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: composer:v2
+          coverage: none
+      - run: composer validate --strict
+      - name: Select exact integration candidates
+        run: |
+          composer config repositories.reflection-candidate '{"type":"path","url":".dependencies/reflection","options":{"symlink":false,"versions":{"componenta/reflection":"3.1.0"}}}'
+          composer config repositories.di-candidate '{"type":"path","url":".dependencies/di","options":{"symlink":false,"versions":{"componenta/di":"6.0.0"}}}'
+          composer config repositories.identity-candidate '{"type":"path","url":".dependencies/identity","options":{"symlink":false,"versions":{"componenta/identity":"1.1.1"}}}'
+      - run: composer update --no-interaction --prefer-dist --no-progress
+      - run: composer test
+      - run: composer analyse
+      - run: composer test:negative

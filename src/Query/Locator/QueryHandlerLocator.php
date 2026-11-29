@@ -10,6 +10,7 @@ use Componenta\CQRS\Query\Resolver\QueryNameResolution;
 use Componenta\CQRS\Query\Resolver\QueryNameResolverInterface;
 use Psr\Container\ContainerInterface;
 use Componenta\CQRS\Internal\RegistrationNormalizer;
+use Componenta\Reflection\CallableInspector;
 
 /**
  * @phpstan-import-type Handler from RegistrationNormalizer
@@ -44,19 +45,20 @@ final class QueryHandlerLocator implements QueryHandlerLocatorInterface, QuerySu
         $handler = $this->container->get($descriptor['service']);
 
         if ($descriptor['method'] === '__invoke') {
-            if (!is_callable($handler)) {
+            $callable = CallableInspector::tryInspect($handler, deferAbstractDispatch: false);
+            if ($callable === null) {
                 throw InvalidHandlerException::serviceNotInvokable(
                     $descriptor['service'],
                     $queryName,
                 );
             }
 
-            return $handler;
+            return $callable;
         }
 
-        $callable = [$handler, $descriptor['method']];
+        $callable = CallableInspector::tryInspect([$handler, $descriptor['method']], deferAbstractDispatch: false);
 
-        if (!is_callable($callable)) {
+        if ($callable === null) {
             throw InvalidHandlerException::serviceMethodNotCallable(
                 $descriptor['service'],
                 $descriptor['method'],

@@ -9,6 +9,7 @@ use Componenta\CQRS\Command\Exception\InvalidHandlerException;
 use Componenta\CQRS\Command\Resolver\CommandNameResolverInterface;
 use Psr\Container\ContainerInterface;
 use Componenta\CQRS\Internal\RegistrationNormalizer;
+use Componenta\Reflection\CallableInspector;
 
 /**
  * @phpstan-import-type Handler from RegistrationNormalizer
@@ -44,19 +45,20 @@ final class CommandHandlerLocator implements CommandHandlerLocatorInterface, Com
         $handler = $this->container->get($descriptor['service']);
 
         if ($descriptor['method'] === '__invoke') {
-            if (!is_callable($handler)) {
+            $callable = CallableInspector::tryInspect($handler, deferAbstractDispatch: false);
+            if ($callable === null) {
                 throw InvalidHandlerException::serviceNotInvokable(
                     $descriptor['service'],
                     $commandName,
                 );
             }
 
-            return $handler;
+            return $callable;
         }
 
-        $callable = [$handler, $descriptor['method']];
+        $callable = CallableInspector::tryInspect([$handler, $descriptor['method']], deferAbstractDispatch: false);
 
-        if (!is_callable($callable)) {
+        if ($callable === null) {
             throw InvalidHandlerException::serviceMethodNotCallable(
                 $descriptor['service'],
                 $descriptor['method'],
