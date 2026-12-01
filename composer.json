@@ -13,6 +13,7 @@
     "require": {
         "php": "^8.5.13",
         "php-64bit": "*",
+        "componenta/clock": "^2.0",
         "componenta/config": "^4.0",
         "componenta/di": "^6.0",
         "componenta/identity": "^1.1.0",

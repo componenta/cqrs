@@ -56,7 +56,7 @@ function runControl(
 }
 
 $controls = [
-    ['UTC independence', 'src/Clock/UtcClock.php', 'new DateTimeZone(\'UTC\')', 'new DateTimeZone(date_default_timezone_get())', 'tests/Clock/UtcClockTest.php', 'returns fresh immutable UTC time independent of the process timezone'],
+    ['UTC independence', 'src/Clock/UtcClock.php', 'Clock::utc()', 'Clock::local()', 'tests/Clock/UtcClockTest.php', 'returns fresh immutable UTC time independent of the process timezone'],
     ['explicit creation timestamp', 'src/Command/Operation.php', '$createdAt ?? (new UtcClock())->now()', '(new UtcClock())->now()', 'tests/Command/OperationTimeTest.php', 'preserves an explicitly supplied operation timestamp and minimal UUID by identity'],
     ['explicit operation identity', 'src/Command/Operation.php', 'if ($id === null)', 'if (true)', 'tests/Command/OperationTimeTest.php', 'preserves an explicitly supplied operation timestamp and minimal UUID by identity'],
     ['configured creation clock', 'src/Command/OperationFactory.php', 'createdAt: $this->clock->now(),', 'createdAt: (new UtcClock())->now(),', 'tests/Command/OperationTimeTest.php', 'reads the clock and generator once per creation and preserves the returned objects'],
