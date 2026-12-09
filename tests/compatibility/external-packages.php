@@ -136,6 +136,10 @@ function runApplicationIntegration(string $root, string $workspace, array $relea
     checkoutRelease('cqrs-app', $release, $app);
     $target = $app . '/integration';
     $manifest = withCqrsCheckout(readJson($target . '/composer.json'), $root, $version);
+    if ($release['tag'] === 'v6.0.0') {
+        // The released application test fixture requires Iterator 2 and still lists Filter 2.
+        $manifest['require']['componenta/filter'] = '^3.0';
+    }
     writeManifest($target, $manifest);
 
     installTestGraph($target, withoutScripts: true);
