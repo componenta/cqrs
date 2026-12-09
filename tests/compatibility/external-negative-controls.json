@@ -25,14 +25,14 @@
             ]
         },
         {
-            "label": "reject blank map path",
+            "label": "reject invalid required map",
             "source": "src/Factory/CqrsMapsFactory.php",
             "test": "tests/RuntimeMapsTest.php",
-            "filter": "rejects an invalid configured map path before discovery or artifact publication",
+            "filter": "rejects invalid registrations in an explicitly required CQRS map",
             "edits": [
                 [
-                    "trim($path) === ''",
-                    "$path === ''"
+                    "if ($prepared->isRequired(CqrsBuilder::ARTIFACT_ID)) {",
+                    "if (false) {"
                 ]
             ]
         }
@@ -95,8 +95,8 @@
             "filter": "propagates the original failure without retrying when metadata or eligibility excludes retry",
             "edits": [
                 [
-                    "$attempt >= $retry->attempts || !$this->isRetryable($e)",
-                    "$attempt >= $retry->attempts"
+                    "return $this->isRetryable($failure);",
+                    "return true;"
                 ]
             ]
         },
@@ -145,8 +145,8 @@
             "filter": "holds the real lock throughout nested execution and releases it on success or failure",
             "edits": [
                 [
-                    "$lock->release();",
-                    "// Omit lock release."
+                    "                $lock->release();\n            } catch (Throwable $releaseException) {",
+                    "                // Omit lock release.\n            } catch (Throwable $releaseException) {"
                 ]
             ]
         },
@@ -233,7 +233,7 @@
             "filter": "stops an idle polling loop without sleeping after a stop request during polling",
             "edits": [
                 [
-                    "if (!$this->processOne() && !$this->shouldStop)",
+                    "if (!$this->processOne() && !$this->isStopRequested())",
                     "if (!$this->processOne())"
                 ]
             ]
@@ -295,12 +295,8 @@
             "filter": "does not expire a one-second runtime limit at an earlier integer-second boundary",
             "edits": [
                 [
-                    "$startTime = hrtime();",
-                    "$startTime = hrtime()[0];"
-                ],
-                [
-                    "            if ($timeLimit !== null) {\n                $now = hrtime();\n                $elapsedSeconds = $now[0] - $startTime[0]\n                    - (int) ($now[1] < $startTime[1]);\n\n                if ($elapsedSeconds >= $timeLimit) {\n                    $io->info(\"Time limit reached: $timeLimit seconds\");\n                    break;\n                }\n            }",
-                    "            if ($timeLimit !== null && (hrtime()[0] - $startTime) >= $timeLimit) {\n                $io->info(\"Time limit reached: $timeLimit seconds\");\n                break;\n            }"
+                    "intdiv(self::monotonicTime() - $startTime, 1_000_000_000)",
+                    "intdiv(self::monotonicTime(), 1_000_000_000) - intdiv($startTime, 1_000_000_000)"
                 ]
             ]
         },
@@ -337,7 +333,7 @@
             "filter": "rolls back the rejection tombstone when the dead-letter insert fails and keeps the receipt usable",
             "edits": [
                 [
-                    "if (!$this->database->rollback()) {",
+                    "if (!$this->rollbackRejection($committing, $exception)) {",
                     "if (false) {"
                 ]
             ]

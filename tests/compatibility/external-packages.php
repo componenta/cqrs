@@ -2,45 +2,23 @@
 
 declare(strict_types=1);
 
-/**
- * Prospective CQRS 5 integration acceptance. Never change the manifests in
- * the checked-out core or publish a dependency override. The scratch sources
- * use development versions, with explicit temporary CQRS/DI constraints.
- */
 $root = dirname(__DIR__, 2);
 $package = $argv[1] ?? '';
 $workspace = $argv[2] ?? '';
 $profile = $argv[3] ?? 'default';
+$releases = json_decode(file_get_contents(__DIR__ . '/external-packages.json'), true, flags: JSON_THROW_ON_ERROR);
+$cqrsVersion = '5.0.0';
 $minimums = [
-    'cqrs-lock' => ['symfony/lock' => '7.4.0'],
+    'cqrs-lock' => ['symfony/lock' => '8.1.0'],
     'cqrs-transaction-cycle' => ['cycle/database' => '2.15.0'],
     'cqrs-transport-console' => ['symfony/console' => '7.4.0'],
     'cqrs-transport-cycle' => ['cycle/database' => '2.21.0'],
 ];
+
 if ($profile !== 'default' && ($profile !== 'minimum' || !isset($minimums[$package]))) {
     throw new InvalidArgumentException('Unsupported compatibility profile.');
 }
-$pins = json_decode(file_get_contents(__DIR__ . '/external-packages.json'), true, flags: JSON_THROW_ON_ERROR);
-$extras = [
-    'cqrs-app' => ['app', 'app-console'],
-    'cqrs-policy' => ['policy', 'cqrs-transport'],
-    'cqrs-retry' => [],
-    'cqrs-lock' => [],
-    'cqrs-transaction-cycle' => [],
-    'cqrs-transport' => [],
-    'cqrs-transport-console' => ['app', 'app-console', 'cqrs-transport'],
-    'cqrs-transport-cycle' => ['cqrs-transport'],
-];
-$versions = [
-    'cqrs' => '5.0.x-dev',
-    'di' => '6.0.x-dev',
-    'app' => '5.0.x-dev',
-    'app-console' => '5.0.x-dev',
-    'policy' => '3.0.x-dev',
-    'cqrs-transport' => '5.0.x-dev',
-];
-
-if ((!array_key_exists($package, $extras) && $package !== 'cqrs-app-integration') || $workspace === '' || !is_dir($workspace)) {
+if ((!isset($releases[$package]) && $package !== 'cqrs-app-integration') || !is_dir($workspace)) {
     throw new InvalidArgumentException('Select one supported package and an existing scratch directory.');
 }
 $workspace = realpath($workspace);
@@ -62,11 +40,44 @@ function command(array $arguments, string $directory, bool $allowFailure = false
     return $exit;
 }
 
+function checkoutRelease(string $package, array $release, string $directory): void
+{
+    command(['git', 'init', '-q', $directory], dirname($directory));
+    command(['git', 'remote', 'add', 'origin', 'https://github.com/componenta/' . $package . '.git'], $directory);
+    command(['git', 'fetch', '--depth=1', '--no-tags', 'origin', 'refs/tags/' . $release['tag']], $directory);
+    command(['git', 'checkout', '-q', '--detach', 'FETCH_HEAD'], $directory);
+    if (trim((string) file_get_contents($directory . '/.git/HEAD')) !== $release['reference']) {
+        throw new RuntimeException('Unexpected revision for ' . $package . ' ' . $release['tag']);
+    }
+    echo 'Testing ', $package, ' ', $release['tag'], ' ', $release['reference'], PHP_EOL;
+}
+
+function readJson(string $path): array
+{
+    return json_decode(file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
+}
+
+function writeManifest(string $directory, array $manifest): void
+{
+    $json = json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . PHP_EOL;
+    if (file_put_contents($directory . '/composer.json', $json) !== strlen($json)) {
+        throw new RuntimeException('Cannot write scratch manifest.');
+    }
+}
+
+function withCqrsCheckout(array $manifest, string $root, string $version): array
+{
+    $manifest['repositories'] = [[
+        'type' => 'path',
+        'url' => $root,
+        'options' => ['symlink' => false, 'versions' => ['componenta/cqrs' => $version]],
+    ]];
+    return $manifest;
+}
+
 /**
- * Pest 4 currently depends on ParaTest with a PHP < 8.6 upper bound.
- * The PHP 8.6 lane is explicitly experimental and uses the non-parallel
- * Pest runner. Never skip the actual production platform requirements
- * or Composer security checks.
+ * The PHP 8.6 lane uses Pest without ParaTest's parallel runner.
+ * Its production platform check and Composer audit still apply.
  */
 function installTestGraph(string $directory, bool $withoutScripts = false): void
 {
@@ -82,173 +93,103 @@ function installTestGraph(string $directory, bool $withoutScripts = false): void
     command(['composer', 'check-platform-reqs', '--no-dev'], $directory);
 }
 
-function checkout(string $package, string $ref, string $directory): void
+function verifyStableGraph(string $directory, string $root, string $version): array
 {
-    command(['git', 'init', '-q', $directory], dirname($directory));
-    command(['git', 'remote', 'add', 'origin', 'https://github.com/componenta/' . $package . '.git'], $directory);
-    command(['git', 'fetch', '--depth=1', 'origin', $ref], $directory);
-    command(['git', 'checkout', '-q', '--detach', 'FETCH_HEAD'], $directory);
-    command(['git', 'rev-parse', 'HEAD'], $directory);
-}
-
-function manifest(string $directory): array
-{
-    return json_decode(file_get_contents($directory . '/composer.json'), true, flags: JSON_THROW_ON_ERROR);
-}
-
-function writeManifest(string $directory, array $manifest): void
-{
-    $json = json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . PHP_EOL;
-    if (file_put_contents($directory . '/composer.json', $json) !== strlen($json)) {
-        throw new RuntimeException('Cannot write scratch manifest.');
+    $lock = readJson($directory . '/composer.lock');
+    if ($lock['minimum-stability'] !== 'stable' || $lock['stability-flags'] !== [] || $lock['aliases'] !== []) {
+        throw new RuntimeException('Expected an unaliased stable dependency lock.');
     }
-}
-
-function migrateRequirements(array $manifest): array
-{
-    foreach (['require', 'require-dev'] as $section) {
-        foreach (['componenta/cqrs' => '^5.0', 'componenta/di' => '^6.0'] as $dependency => $constraint) {
-            if (isset($manifest[$section][$dependency])) {
-                echo $manifest['name'], ': ', $dependency, ' ',
-                    $manifest[$section][$dependency], ' -> ', $constraint, ' (scratch only)', PHP_EOL;
-                $manifest[$section][$dependency] = $constraint;
+    $packages = array_column([...$lock['packages'], ...$lock['packages-dev']], null, 'name');
+    $cqrs = $packages['componenta/cqrs'] ?? [];
+    if (($cqrs['version'] ?? null) !== $version
+        || ($cqrs['dist']['type'] ?? null) !== 'path'
+        || realpath($cqrs['dist']['url'] ?? '') !== $root) {
+        throw new RuntimeException('Expected the CQRS checkout under test.');
+    }
+    foreach ($packages as $name => $package) {
+        if (preg_match('/\Av?\d+(?:\.\d+){1,3}(?:\+[A-Za-z0-9.-]+)?\z/', $package['version']) !== 1) {
+            throw new RuntimeException('Expected a stable version of ' . $name);
+        }
+        if ($name !== 'componenta/cqrs' && str_starts_with($name, 'componenta/')) {
+            $dist = $package['dist'] ?? [];
+            $reference = $dist['reference'] ?? '';
+            if (($dist['type'] ?? null) !== 'zip'
+                || !str_starts_with($dist['url'] ?? '', 'https://api.github.com/repos/componenta/')
+                || preg_match('/\A[a-f0-9]{40}\z/', $reference) !== 1
+                || $reference !== ($package['source']['reference'] ?? null)) {
+                throw new RuntimeException('Expected a published Componenta archive for ' . $name);
             }
+            echo $name, ' ', $package['version'], ' ', $reference, PHP_EOL;
         }
     }
-    return $manifest;
+
+    if (!str_starts_with(ltrim($packages['componenta/config']['version'] ?? '', 'v'), '4.')) {
+        throw new RuntimeException('Expected Componenta Config 4.');
+    }
+
+    return $packages;
 }
 
-/**
- * Reuse the maintained cross-package application suite, including its
- * LocalPackagesTest. Every explicitly required Componenta package is checked
- * out next to cqrs-app as required by the suite's public fixture contract.
- */
-function runApplicationIntegration(string $root, string $workspace, array $pins, array $versions): void
+function runApplicationIntegration(string $root, string $workspace, array $release, string $version): void
 {
     $app = $workspace . '/cqrs-app';
-    checkout('cqrs-app', $pins['cqrs-app'], $app);
+    checkoutRelease('cqrs-app', $release, $app);
     $target = $app . '/integration';
-    $manifest = manifest($target);
-    $releaseVersions = $manifest['repositories'][0]['options']['versions'];
-    $repositories = [];
+    $manifest = withCqrsCheckout(readJson($target . '/composer.json'), $root, $version);
+    writeManifest($target, $manifest);
 
-    foreach ($manifest['require'] as $name => $constraint) {
+    installTestGraph($target, withoutScripts: true);
+    $packages = verifyStableGraph($target, $root, $version);
+    if (($packages['componenta/cqrs-app']['dist']['reference'] ?? null) !== $release['reference']) {
+        throw new RuntimeException('The application suite and its installed release must use the same revision.');
+    }
+
+    // The application suite expects direct Componenta dependencies in sibling
+    // directories. Use the already resolved source and release archives there.
+    foreach (array_keys($manifest['require']) as $name) {
         if (!str_starts_with($name, 'componenta/')) {
             continue;
         }
-        $dependency = substr($name, strlen('componenta/'));
-        $directory = $workspace . '/' . $dependency;
-
-        if ($dependency === 'cqrs') {
-            if (!symlink($root, $directory)) {
-                throw new RuntimeException('Cannot link the candidate CQRS checkout.');
-            }
-            command(['git', 'rev-parse', 'HEAD'], $root);
-            $version = $versions[$dependency];
-        } else {
-            if ($dependency !== 'cqrs-app') {
-                checkout($dependency, $pins[$dependency] ?? 'v' . $releaseVersions[$name], $directory);
-            }
-
-            if (isset($pins[$dependency])) {
-                if ($dependency !== 'di') {
-                    writeManifest($directory, migrateRequirements(manifest($directory)));
-                }
-                // All modified/prospective packages have explicit dev versions.
-                $version = $versions[$dependency] ?? preg_replace('/\.[0-9]+$/', '.x-dev', $releaseVersions[$name]);
-            } else {
-                $version = $releaseVersions[$name];
-            }
+        $installed = $target . '/vendor/' . $name;
+        $short = substr($name, strlen('componenta/'));
+        $fixture = $workspace . '/' . $short;
+        $archive = $short === 'cqrs-app' ? $workspace . '/installed-cqrs-app' : $fixture;
+        if (!rename($installed, $archive) || !symlink($fixture, $installed)) {
+            throw new RuntimeException('Cannot arrange the integration fixture for ' . $name);
         }
-
-        $repositories[] = [
-            'type' => 'path',
-            'url' => $directory,
-            'options' => ['symlink' => true, 'versions' => [$name => $version]],
-        ];
-        $manifest['require'][$name] = $version;
     }
 
-    $manifest['repositories'] = $repositories;
-    writeManifest($target, $manifest);
-    installTestGraph($target, withoutScripts: true);
     command(['composer', 'test'], $target);
     command(['composer', 'audit', '--locked', '--no-dev', '--no-interaction'], $target);
     echo "Cross-package application integration passed.\n";
 }
 
 if ($package === 'cqrs-app-integration') {
-    runApplicationIntegration($root, $workspace, $pins, $versions);
+    runApplicationIntegration($root, $workspace, $releases['cqrs-app'], $cqrsVersion);
     exit(0);
 }
 
 $target = $workspace . '/package';
-checkout($package, $pins[$package], $target);
+checkoutRelease($package, $releases[$package], $target);
 command(['composer', 'validate', '--strict'], $target);
-
-$sources = $workspace . '/sources';
-if (!mkdir($sources)) {
-    throw new RuntimeException('Cannot create isolated sources directory.');
-}
-$repositories = [];
-$selected = ['cqrs', 'di', ...$extras[$package]];
-
-foreach ($selected as $dependency) {
-    if ($dependency === 'cqrs') {
-        $directory = $root;
-        command(['git', 'rev-parse', 'HEAD'], $root);
-    } else {
-        $directory = $sources . '/' . $dependency;
-        checkout($dependency, $pins[$dependency], $directory);
-        // App, policy and transport have not yet declared CQRS 5 / DI 6
-        // compatibility. Exercise their code in a provisional graph, not a
-        // falsely labelled stable package or a released Composer manifest.
-        if ($dependency !== 'di') {
-            writeManifest($directory, migrateRequirements(manifest($directory)));
-        }
+$manifest = withCqrsCheckout(readJson($target . '/composer.json'), $root, $cqrsVersion);
+$minimum = $profile === 'minimum' ? $minimums[$package] : [];
+foreach ($minimum as $dependency => $version) {
+    if (!isset($manifest['require'][$dependency])) {
+        throw new RuntimeException('Minimum version must target a direct production dependency: ' . $dependency);
     }
-    $name = 'componenta/' . $dependency;
-    $repositories[] = [
-        'type' => 'path',
-        'url' => $directory,
-        'options' => ['symlink' => false, 'versions' => [$name => $versions[$dependency]]],
-    ];
-}
-
-$manifest = migrateRequirements(manifest($target));
-$manifest['repositories'] = $repositories;
-if ($profile === 'minimum') {
-    foreach ($minimums[$package] as $dependency => $version) {
-        if (!isset($manifest['require'][$dependency])) {
-            throw new RuntimeException('Minimum version must target a direct production dependency: ' . $dependency);
-        }
-        echo 'Testing minimum ', $dependency, ' ', $version, PHP_EOL;
-        $manifest['require'][$dependency] = $version;
-    }
-}
-foreach ($selected as $dependency) {
-    $name = 'componenta/' . $dependency;
-    $section = isset($manifest['require'][$name]) ? 'require' : 'require-dev';
-    $manifest[$section][$name] = $versions[$dependency];
+    echo 'Testing minimum ', $dependency, ' ', $version, PHP_EOL;
+    $manifest['require'][$dependency] = $version;
 }
 writeManifest($target, $manifest);
 
 installTestGraph($target);
-$lock = json_decode(file_get_contents($target . '/composer.lock'), true, flags: JSON_THROW_ON_ERROR);
-$locked = array_column(array_merge($lock['packages'], $lock['packages-dev']), 'version', 'name');
-foreach ($selected as $dependency) {
-    if (($locked['componenta/' . $dependency] ?? null) !== $versions[$dependency]) {
-        throw new RuntimeException('Unexpected candidate version of ' . $dependency);
+$packages = verifyStableGraph($target, $root, $cqrsVersion);
+foreach ($minimum as $dependency => $version) {
+    if (ltrim($packages[$dependency]['version'] ?? '', 'v') !== $version) {
+        throw new RuntimeException('Minimum version was not installed: ' . $dependency);
     }
 }
-if ($profile === 'minimum') {
-    foreach ($minimums[$package] as $dependency => $version) {
-        if (ltrim($locked[$dependency] ?? '', 'v') !== $version) {
-            throw new RuntimeException('Minimum version was not installed: ' . $dependency);
-        }
-    }
-}
-echo "Prospective graph installed; exact candidate development versions verified.\n";
 
 $failed = [];
 foreach ([
@@ -263,6 +204,7 @@ foreach ([
 if ($failed !== []) {
     throw new RuntimeException('Failed checks: ' . implode(', ', $failed));
 }
+
 require __DIR__ . '/external-negative-controls.php';
 verifyExternalNegativeControls($package, $target);
-echo "External package acceptance passed: ", $package, PHP_EOL;
+echo 'External package acceptance passed: ', $package, PHP_EOL;

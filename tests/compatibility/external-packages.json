@@ -1,14 +1,34 @@
 {
-    "cqrs-app": "ec60fadebd5eab6a7582a930311e3258fb31df37",
-    "cqrs-policy": "6b160cab321e247fa7ee9c76a6d4359d5b978b45",
-    "cqrs-retry": "f9896582ee73e3348d7cc92b9c8b681ca245e280",
-    "cqrs-lock": "dbdfae8f364de5f4f52afa34ade2e5142be1bb9e",
-    "cqrs-transaction-cycle": "2ae82c182737487f53c879eca3f8a0bf5ad4f97a",
-    "cqrs-transport": "2c04e7dd0ffbcdbf8aa6fa82181b9dd96d65e50d",
-    "cqrs-transport-console": "c6bbcc5545a554db19538a93048d687c9ca7a63c",
-    "cqrs-transport-cycle": "8c9d1c8b69ea8e0fab7c9f0b6d2ddcb30f58b0f2",
-    "di": "be3a55f049a8ece7073155eedff241334fdfc83b",
-    "app": "v5.0.0",
-    "app-console": "v5.0.0",
-    "policy": "v3.0.0"
+    "cqrs-app": {
+        "tag": "v6.0.0",
+        "reference": "2e6c9ebaaa3e17b82def6adb90b1bd5cc32f4c2a"
+    },
+    "cqrs-policy": {
+        "tag": "v4.1.0",
+        "reference": "c297f48c4fb3306f660dd825af7a85c833335534"
+    },
+    "cqrs-retry": {
+        "tag": "v4.0.0",
+        "reference": "3fe8dfcb47d915c171f4e07c99d6b0626d2445d1"
+    },
+    "cqrs-lock": {
+        "tag": "v4.0.0",
+        "reference": "3f3b70a73937394c0e4ef0e5a848f5334419d33e"
+    },
+    "cqrs-transaction-cycle": {
+        "tag": "v3.1.0",
+        "reference": "299a2a6ca27abf9cc9e97c80d881f83e891af523"
+    },
+    "cqrs-transport": {
+        "tag": "v5.1.0",
+        "reference": "a02b78841a2762eceab38439587d8c21ef81215f"
+    },
+    "cqrs-transport-console": {
+        "tag": "v3.0.0",
+        "reference": "ec37dad0e7f4a1c3f088183817a6b690d62441a6"
+    },
+    "cqrs-transport-cycle": {
+        "tag": "v2.0.0",
+        "reference": "1e30e094c3428c7970ef60adefe63b80531bc37b"
+    }
 }

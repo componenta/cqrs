@@ -68,7 +68,7 @@ jobs:
           extensions: mbstring, pdo_sqlite, pdo_mysql
           coverage: none
           tools: composer:v2
-      - name: Verify external source with the prospective CQRS 5 dependency graph
+      - name: Verify released consumers against the CQRS checkout
         shell: bash
         env:
           PACKAGE: ${{ matrix.package }}
