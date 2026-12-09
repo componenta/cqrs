@@ -46,7 +46,6 @@
     "extra": {
         "branch-alias": {
             "dev-main": "5.0.x-dev",
-            "dev-refactor/unified-reflection": "5.0.x-dev",
             "dev-fix/callback-dependency-baseline-2026-11-26": "5.0.x-dev"
         },
         "componenta": {
