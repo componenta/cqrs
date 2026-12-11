@@ -6,7 +6,7 @@ $root = dirname(__DIR__, 2);
 $package = $argv[1] ?? '';
 $workspace = $argv[2] ?? '';
 $profile = $argv[3] ?? 'default';
-$releases = json_decode(file_get_contents(__DIR__ . '/external-packages.json'), true, flags: JSON_THROW_ON_ERROR);
+$pins = json_decode(file_get_contents(__DIR__ . '/external-packages.json'), true, flags: JSON_THROW_ON_ERROR);
 $cqrsVersion = '5.0.0';
 $minimums = [
     'cqrs-lock' => ['symfony/lock' => '8.1.0'],
@@ -17,7 +17,7 @@ $minimums = [
 if ($profile !== 'default' && ($profile !== 'minimum' || !isset($minimums[$package]))) {
     throw new InvalidArgumentException('Unsupported compatibility profile.');
 }
-if ((!isset($releases[$package]) && $package !== 'cqrs-app-integration') || !is_dir($workspace)) {
+if (((!isset($pins[$package]) || $package === 'queue') && $package !== 'cqrs-app-integration') || !is_dir($workspace)) {
     throw new InvalidArgumentException('Select one supported package and an existing scratch directory.');
 }
 $workspace = realpath($workspace);
@@ -39,16 +39,22 @@ function command(array $arguments, string $directory, bool $allowFailure = false
     return $exit;
 }
 
-function checkoutRelease(string $package, array $release, string $directory): void
+function checkoutPinnedPackage(string $package, array $pin, string $directory): void
 {
+    $reference = $pin['reference'];
+    if (preg_match('/\A[a-f0-9]{40}\z/', $reference) !== 1) {
+        throw new RuntimeException('Expected a full pinned revision for ' . $package);
+    }
+
+    $ref = isset($pin['tag']) ? 'refs/tags/' . $pin['tag'] : $reference;
     command(['git', 'init', '-q', $directory], dirname($directory));
     command(['git', 'remote', 'add', 'origin', 'https://github.com/componenta/' . $package . '.git'], $directory);
-    command(['git', 'fetch', '--depth=1', '--no-tags', 'origin', 'refs/tags/' . $release['tag']], $directory);
+    command(['git', 'fetch', '--depth=1', '--no-tags', 'origin', $ref], $directory);
     command(['git', 'checkout', '-q', '--detach', 'FETCH_HEAD'], $directory);
-    if (trim((string) file_get_contents($directory . '/.git/HEAD')) !== $release['reference']) {
-        throw new RuntimeException('Unexpected revision for ' . $package . ' ' . $release['tag']);
+    if (trim((string) file_get_contents($directory . '/.git/HEAD')) !== $reference) {
+        throw new RuntimeException('Unexpected revision for ' . $package . ' ' . $ref);
     }
-    echo 'Testing ', $package, ' ', $release['tag'], ' ', $release['reference'], PHP_EOL;
+    echo 'Pinned ', $package, ' ', $pin['tag'] ?? $pin['preview'], ' ', $reference, PHP_EOL;
 }
 
 function readJson(string $path): array
@@ -64,13 +70,28 @@ function writeManifest(string $directory, array $manifest): void
     }
 }
 
-function withCqrsCheckout(array $manifest, string $root, string $version): array
+function withPinnedSources(array $manifest, array $sources): array
 {
-    $manifest['repositories'] = [[
-        'type' => 'path',
-        'url' => $root,
-        'options' => ['symlink' => false, 'versions' => ['componenta/cqrs' => $version]],
-    ]];
+    $manifest['repositories'] = [];
+    foreach ($sources as $name => $source) {
+        $manifest['repositories'][] = [
+            'type' => 'path',
+            'url' => $source['path'],
+            'options' => ['symlink' => false, 'versions' => [$name => $source['version']]],
+        ];
+
+        if (isset($source['reference'])) {
+            $section = isset($manifest['require'][$name]) ? 'require' : 'require-dev';
+            $constraint = $manifest[$section][$name] ?? null;
+            if (!is_string($constraint)) {
+                throw new RuntimeException('A pinned preview must target a direct dependency: ' . $name);
+            }
+            if (!str_ends_with($constraint, '@dev')) {
+                $manifest[$section][$name] = $constraint . '@dev';
+            }
+        }
+    }
+
     return $manifest;
 }
 
@@ -92,24 +113,38 @@ function installTestGraph(string $directory, bool $withoutScripts = false): void
     command(['composer', 'check-platform-reqs', '--no-dev'], $directory);
 }
 
-function verifyStableGraph(string $directory, string $root, string $version): array
+function verifyDependencyGraph(string $directory, array $sources): array
 {
     $lock = readJson($directory . '/composer.lock');
-    if ($lock['minimum-stability'] !== 'stable' || $lock['stability-flags'] !== [] || $lock['aliases'] !== []) {
-        throw new RuntimeException('Expected an unaliased stable dependency lock.');
+    $previews = array_filter($sources, static fn (array $source): bool => isset($source['reference']));
+    $flags = $lock['stability-flags'];
+    if ($lock['minimum-stability'] !== 'stable' || $lock['aliases'] !== []
+        || array_diff_key($flags, $previews) !== [] || array_diff_key($previews, $flags) !== []) {
+        throw new RuntimeException('Expected stable packages and only explicitly pinned preview dependencies.');
     }
     $packages = array_column([...$lock['packages'], ...$lock['packages-dev']], null, 'name');
-    $cqrs = $packages['componenta/cqrs'] ?? [];
-    if (($cqrs['version'] ?? null) !== $version
-        || ($cqrs['dist']['type'] ?? null) !== 'path'
-        || realpath($cqrs['dist']['url'] ?? '') !== $root) {
-        throw new RuntimeException('Expected the CQRS checkout under test.');
+    foreach ($sources as $name => $source) {
+        $package = $packages[$name] ?? [];
+        $dist = $package['dist'] ?? [];
+        if (($package['version'] ?? null) !== $source['version']
+            || ($dist['type'] ?? null) !== 'path'
+            || realpath($dist['url'] ?? '') !== $source['path']
+            || (isset($source['reference']) && ($dist['reference'] ?? null) !== $source['reference'])) {
+            throw new RuntimeException('Expected the pinned source under test: ' . $name);
+        }
     }
+
     foreach ($packages as $name => $package) {
+        if (str_starts_with($name, 'componenta/cqrs-transport')) {
+            throw new RuntimeException('Retired transport in test graph: ' . $name);
+        }
+        if (isset($sources[$name])) {
+            continue;
+        }
         if (preg_match('/\Av?\d+(?:\.\d+){1,3}(?:\+[A-Za-z0-9.-]+)?\z/', $package['version']) !== 1) {
             throw new RuntimeException('Expected a stable version of ' . $name);
         }
-        if ($name !== 'componenta/cqrs' && str_starts_with($name, 'componenta/')) {
+        if (str_starts_with($name, 'componenta/')) {
             $dist = $package['dist'] ?? [];
             $reference = $dist['reference'] ?? '';
             if (($dist['type'] ?? null) !== 'zip'
@@ -129,23 +164,14 @@ function verifyStableGraph(string $directory, string $root, string $version): ar
     return $packages;
 }
 
-function runApplicationIntegration(string $root, string $workspace, array $release, string $version): void
+function runApplicationIntegration(string $workspace, array $sources): void
 {
-    $app = $workspace . '/cqrs-app';
-    checkoutRelease('cqrs-app', $release, $app);
-    $target = $app . '/integration';
-    $manifest = withCqrsCheckout(readJson($target . '/composer.json'), $root, $version);
-    if ($release['tag'] === 'v6.0.0') {
-        // The released application test fixture requires Iterator 2 and still lists Filter 2.
-        $manifest['require']['componenta/filter'] = '^3.0';
-    }
+    $target = $sources['componenta/cqrs-app']['path'] . '/integration';
+    $manifest = withPinnedSources(readJson($target . '/composer.json'), $sources);
     writeManifest($target, $manifest);
 
     installTestGraph($target, withoutScripts: true);
-    $packages = verifyStableGraph($target, $root, $version);
-    if (($packages['componenta/cqrs-app']['dist']['reference'] ?? null) !== $release['reference']) {
-        throw new RuntimeException('The application suite and its installed release must use the same revision.');
-    }
+    verifyDependencyGraph($target, $sources);
 
     // The application suite expects direct Componenta dependencies in sibling
     // directories. Use the already resolved source and release archives there.
@@ -156,7 +182,8 @@ function runApplicationIntegration(string $root, string $workspace, array $relea
         $installed = $target . '/vendor/' . $name;
         $short = substr($name, strlen('componenta/'));
         $fixture = $workspace . '/' . $short;
-        $archive = $short === 'cqrs-app' ? $workspace . '/installed-cqrs-app' : $fixture;
+        // The preview checkouts are already in their sibling directories.
+        $archive = isset($sources[$name]['reference']) ? $workspace . '/installed-' . $short : $fixture;
         if (!rename($installed, $archive) || !symlink($fixture, $installed)) {
             throw new RuntimeException('Cannot arrange the integration fixture for ' . $name);
         }
@@ -167,15 +194,32 @@ function runApplicationIntegration(string $root, string $workspace, array $relea
     echo "Cross-package application integration passed.\n";
 }
 
+$dependencies = match ($package) {
+    'cqrs-app-integration' => ['cqrs-app', 'cqrs-policy', 'cqrs-queue', 'queue'],
+    'cqrs-policy' => ['cqrs-queue'],
+    default => [],
+};
+$sources = ['componenta/cqrs' => ['path' => $root, 'version' => $cqrsVersion]];
+foreach ($dependencies as $dependency) {
+    $pin = $pins[$dependency];
+    $path = $workspace . '/' . $dependency;
+    checkoutPinnedPackage($dependency, $pin, $path);
+    $sources['componenta/' . $dependency] = [
+        'path' => realpath($path),
+        'version' => $pin['preview'],
+        'reference' => $pin['reference'],
+    ];
+}
+
 if ($package === 'cqrs-app-integration') {
-    runApplicationIntegration($root, $workspace, $releases['cqrs-app'], $cqrsVersion);
+    runApplicationIntegration($workspace, $sources);
     exit(0);
 }
 
 $target = $workspace . '/package';
-checkoutRelease($package, $releases[$package], $target);
+checkoutPinnedPackage($package, $pins[$package], $target);
 command(['composer', 'validate', '--strict'], $target);
-$manifest = withCqrsCheckout(readJson($target . '/composer.json'), $root, $cqrsVersion);
+$manifest = withPinnedSources(readJson($target . '/composer.json'), $sources);
 $minimum = $profile === 'minimum' ? $minimums[$package] : [];
 foreach ($minimum as $dependency => $version) {
     if (!isset($manifest['require'][$dependency])) {
@@ -187,7 +231,7 @@ foreach ($minimum as $dependency => $version) {
 writeManifest($target, $manifest);
 
 installTestGraph($target);
-$packages = verifyStableGraph($target, $root, $cqrsVersion);
+$packages = verifyDependencyGraph($target, $sources);
 foreach ($minimum as $dependency => $version) {
     if (ltrim($packages[$dependency]['version'] ?? '', 'v') !== $version) {
         throw new RuntimeException('Minimum version was not installed: ' . $dependency);

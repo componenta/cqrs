@@ -65,7 +65,7 @@
         {
             "label": "reauthorize the enqueued command",
             "source": "src/Command/Middleware/PolicyMiddleware.php",
-            "test": "tests/Policy/Transport/ActorAwareWorkerIntegrationTest.php",
+            "test": "tests/Policy/Queue/ActorAwareWorkerIntegrationTest.php",
             "filter": "reauthorizes an enqueued command against the current actor and never executes it after access is revoked",
             "edits": [
                 [
@@ -75,14 +75,14 @@
             ]
         },
         {
-            "label": "reject unknown actor-aware wire fields before repository access",
-            "source": "src/Policy/Transport/ActorAwareJsonCommandSerializer.php",
-            "test": "tests/Policy/Transport/ActorAwareJsonCommandSerializerTest.php",
-            "filter": "rejects unknown actor-aware command fields without consulting the actor repository",
+            "label": "reject extra state in tagged identity references",
+            "source": "src/Policy/Queue/Internal/ActorReference.php",
+            "test": "tests/Policy/Queue/ActorAwareCommandCodecTest.php",
+            "filter": "rejects malformed tagged actor references",
             "edits": [
                 [
-                    "if ($unknownFields !== []) {",
-                    "if (false) {"
+                    "if (count($value) !== 2 || !array_key_exists('uuid', $value)) {",
+                    "if (!array_key_exists('uuid', $value)) {"
                 ]
             ]
         }
@@ -202,6 +202,18 @@
         }
     ],
     "cqrs-queue": [
+        {
+            "label": "reject unknown command wire fields",
+            "source": "src/JsonCommandCodec.php",
+            "test": "tests/Codec/JsonCommandCodecTest.php",
+            "filter": "fails fast for unsupported command shapes and unknown payload fields",
+            "edits": [
+                [
+                    "if ($unknownFields !== []) {",
+                    "if (false) {"
+                ]
+            ]
+        },
         {
             "label": "native worker destination admission",
             "source": "src/QueueCommandHandler.php",

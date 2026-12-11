@@ -8,6 +8,11 @@ declare(strict_types=1);
  */
 function verifyExternalNegativeControls(string $package, string $target): void
 {
+    $target = realpath($target);
+    if ($target === false) {
+        throw new RuntimeException('Cannot find the isolated package.');
+    }
+    $sourcePrefix = $target . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR;
     $controls = json_decode(file_get_contents(__DIR__ . '/external-negative-controls.json'), true, flags: JSON_THROW_ON_ERROR);
     $controls = $controls[$package] ?? throw new RuntimeException('No external controls for ' . $package);
     $report = tempnam(sys_get_temp_dir(), 'cqrs-external-junit-');
@@ -48,7 +53,7 @@ function verifyExternalNegativeControls(string $package, string $target): void
     try {
         foreach ($controls as $control) {
             $source = realpath($target . '/' . $control['source']);
-            if ($source === false || !str_starts_with($source, $target . '/src/')) {
+            if ($source === false || !str_starts_with($source, $sourcePrefix)) {
                 throw new RuntimeException('Control source is outside the isolated package.');
             }
             $original = file_get_contents($source);
