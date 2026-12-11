@@ -11,8 +11,7 @@ $cqrsVersion = '5.0.0';
 $minimums = [
     'cqrs-lock' => ['symfony/lock' => '8.1.0'],
     'cqrs-transaction-cycle' => ['cycle/database' => '2.15.0'],
-    'cqrs-transport-console' => ['symfony/console' => '7.4.0'],
-    'cqrs-transport-cycle' => ['cycle/database' => '2.21.0'],
+    'cqrs-queue' => ['componenta/queue' => '1.0.0'],
 ];
 
 if ($profile !== 'default' && ($profile !== 'minimum' || !isset($minimums[$package]))) {

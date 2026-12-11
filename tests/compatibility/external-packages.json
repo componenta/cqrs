@@ -19,16 +19,8 @@
         "tag": "v3.1.0",
         "reference": "299a2a6ca27abf9cc9e97c80d881f83e891af523"
     },
-    "cqrs-transport": {
-        "tag": "v5.1.0",
-        "reference": "a02b78841a2762eceab38439587d8c21ef81215f"
-    },
-    "cqrs-transport-console": {
-        "tag": "v3.0.0",
-        "reference": "ec37dad0e7f4a1c3f088183817a6b690d62441a6"
-    },
-    "cqrs-transport-cycle": {
-        "tag": "v2.0.0",
-        "reference": "1e30e094c3428c7970ef60adefe63b80531bc37b"
+    "cqrs-queue": {
+        "tag": "v1.0.0",
+        "reference": "2e493eb2fb1f927816780776f0806d9f1fa8ed70"
     }
 }

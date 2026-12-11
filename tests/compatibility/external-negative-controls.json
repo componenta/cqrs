@@ -201,164 +201,40 @@
             ]
         }
     ],
-    "cqrs-transport": [
+    "cqrs-queue": [
         {
-            "label": "trusted worker attribute snapshot",
-            "source": "src/Command/Transport/CommandWorker.php",
-            "test": "tests/Command/Transport/CommandWorkerTest.php",
-            "filter": "re-dispatches transported commands with restored operation context and worker attributes",
+            "label": "native worker destination admission",
+            "source": "src/QueueCommandHandler.php",
+            "test": "tests/BoundaryTest.php",
+            "filter": "refuses a valid command registered for a different destination before decoding",
             "edits": [
                 [
-                    "$this->dispatchAttributes = $snapshot;",
-                    "$this->dispatchAttributes = $dispatchAttributes;"
+                    "$registration->destination !== $this->destination || $context->metadata->source !== $this->destination",
+                    "$context->metadata->source !== $this->destination"
                 ]
             ]
         },
         {
-            "label": "delivery logging",
-            "source": "src/Command/Transport/CommandWorker.php",
-            "test": "tests/Command/Transport/CommandWorkerDispositionTest.php",
-            "filter": "does not alter delivery disposition when a logger throws",
+            "label": "exact queued command class",
+            "source": "src/QueueCommandHandler.php",
+            "test": "tests/BoundaryTest.php",
+            "filter": "rejects a wrong decoder result and preserves an unexpected decoder failure",
             "edits": [
                 [
-                    "$this->logger->log($level, $message, $context);",
-                    "// Omit logging."
-                ]
-            ]
-        },
-        {
-            "label": "worker stop before idle sleep",
-            "source": "src/Command/Transport/CommandWorker.php",
-            "test": "tests/Command/Transport/CommandWorkerDispositionTest.php",
-            "filter": "stops an idle polling loop without sleeping after a stop request during polling",
-            "edits": [
-                [
-                    "if (!$this->processOne() && !$this->isStopRequested())",
-                    "if (!$this->processOne())"
-                ]
-            ]
-        },
-        {
-            "label": "both composite serializer contracts",
-            "source": "src/Command/Transport/CompositeCommandSerializer.php",
-            "test": "tests/Command/Transport/CompositeCommandSerializerTest.php",
-            "filter": "requires each of the two serializer contracts rather than accepting either one alone",
-            "edits": [
-                [
-                    "|| !$serializer instanceof CommandSerializerSupportInterface",
-                    "&& !$serializer instanceof CommandSerializerSupportInterface"
-                ]
-            ]
-        },
-        {
-            "label": "reject mismatched deserialized command type",
-            "source": "src/Command/Transport/CommandWorker.php",
-            "test": "tests/Command/Transport/CommandWorkerDispositionTest.php",
-            "filter": "rejects an envelope when a custom deserializer returns the wrong command type",
-            "edits": [
-                [
-                    "if (!$command instanceof $commandClass) {",
+                    "if ($command::class !== $registration->commandClass) {",
                     "if (false) {"
                 ]
             ]
         },
         {
-            "label": "reject invalid custom operation context before dispatch",
-            "source": "src/Command/Transport/CommandWorker.php",
-            "test": "tests/Command/Transport/CommandWorkerTest.php",
-            "filter": "rejects invalid or reserved attributes returned by a custom context serializer",
+            "label": "synchronous redispatch prevents re-enqueue",
+            "source": "src/QueueCommandHandler.php",
+            "test": "tests/BridgeTest.php",
+            "filter": "consumes with trusted synchronous execution and a fresh real CQRS operation without enqueue recursion",
             "edits": [
                 [
-                    "self::assertAttributeName($attribute, 'Transported operation context');",
-                    "// Omit context name validation."
-                ]
-            ]
-        },
-        {
-            "label": "validate incoming non-finite context numbers",
-            "source": "src/Command/Transport/JsonOperationContextSerializer.php",
-            "test": "tests/Command/Transport/JsonOperationContextSerializerTest.php",
-            "filter": "rejects non-finite decoded values even when their attributes are allowlisted",
-            "edits": [
-                [
-                    "            self::assertJsonValue($value, $attribute);\n        }\n\n        /** @var array<string, mixed> $context */",
-                    "            // Omit decoded value validation.\n        }\n\n        /** @var array<string, mixed> $context */"
-                ]
-            ]
-        }
-    ],
-    "cqrs-transport-console": [
-        {
-            "label": "fractional monotonic runtime regression",
-            "source": "src/Command/Transport/Console/WorkerCommand.php",
-            "test": "tests/WorkerCommandCompatibilityTest.php",
-            "filter": "does not expire a one-second runtime limit at an earlier integer-second boundary",
-            "edits": [
-                [
-                    "intdiv(self::monotonicTime() - $startTime, 1_000_000_000)",
-                    "intdiv(self::monotonicTime(), 1_000_000_000) - intdiv($startTime, 1_000_000_000)"
-                ]
-            ]
-        },
-        {
-            "label": "console stop before idle sleep",
-            "source": "src/Command/Transport/Console/WorkerCommand.php",
-            "test": "tests/WorkerCommandCompatibilityTest.php",
-            "filter": "honors a stop signal received during an empty poll without another idle wait",
-            "edits": [
-                [
-                    "} elseif ($this->activeWorker() !== null) {",
-                    "} else {"
-                ]
-            ]
-        },
-        {
-            "label": "reject blank console transport name",
-            "source": "src/Command/Transport/Console/WorkerCommand.php",
-            "test": "tests/WorkerCommandValidationTest.php",
-            "filter": "rejects a blank transport name before resolving the registry",
-            "edits": [
-                [
-                    "trim($transportName) === ''",
-                    "$transportName === ''"
-                ]
-            ]
-        }
-    ],
-    "cqrs-transport-cycle": [
-        {
-            "label": "dead-letter rejection rollback",
-            "source": "src/Command/Transport/DatabaseTransport.php",
-            "test": "tests/DatabaseTransportTest.php",
-            "filter": "rolls back the rejection tombstone when the dead-letter insert fails and keeps the receipt usable",
-            "edits": [
-                [
-                    "if (!$this->rollbackRejection($committing, $exception)) {",
-                    "if (false) {"
-                ]
-            ]
-        },
-        {
-            "label": "strict database clock validation",
-            "source": "src/Command/Transport/DatabaseTransport.php",
-            "test": "tests/DatabaseTransportDatabaseClockTest.php",
-            "filter": "rejects malformed or relative database timestamps before persisting or changing delivery state",
-            "edits": [
-                [
-                    "            $parsed = date_parse($value);\n            if ($parsed['warning_count'] !== 0\n                || $parsed['error_count'] !== 0\n                || isset($parsed['relative'])\n                || $parsed['year'] === false\n                || $parsed['month'] === false\n                || $parsed['day'] === false\n                || $parsed['hour'] === false\n                || $parsed['minute'] === false\n                || $parsed['second'] === false\n            ) {\n                throw new InvalidArgumentException('Expected a complete absolute timestamp.');\n            }\n\n",
-                    ""
-                ]
-            ]
-        },
-        {
-            "label": "bounded queue claim attempts",
-            "source": "src/Command/Transport/DatabaseTransport.php",
-            "test": "tests/DatabaseTransportTest.php",
-            "filter": "stops after the documented bounded claim attempts and can poll the pending message again",
-            "edits": [
-                [
-                    "private const int CLAIM_ATTEMPTS = 3;",
-                    "private const int CLAIM_ATTEMPTS = 4;"
+                    "EnqueueMiddleware::ATTR_EXECUTION_MODE => ExecutionMode::SYNC,",
+                    "EnqueueMiddleware::ATTR_EXECUTION_MODE => ExecutionMode::ASYNC,"
                 ]
             ]
         }

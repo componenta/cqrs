@@ -29,9 +29,7 @@ jobs:
           - cqrs-retry
           - cqrs-lock
           - cqrs-transaction-cycle
-          - cqrs-transport
-          - cqrs-transport-console
-          - cqrs-transport-cycle
+          - cqrs-queue
         include:
           - package: cqrs-lock
             profile: minimum
@@ -39,25 +37,9 @@ jobs:
           - package: cqrs-transaction-cycle
             profile: minimum
             php: '8.5.13'
-          - package: cqrs-transport-console
+          - package: cqrs-queue
             profile: minimum
             php: '8.5.13'
-          - package: cqrs-transport-cycle
-            profile: minimum
-            php: '8.5.13'
-    services:
-      mysql:
-        image: ${{ matrix.package == 'cqrs-transport-cycle' && 'mysql:8.4' || '' }}
-        env:
-          MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: cqrs_transport
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -77,9 +59,4 @@ jobs:
           set -euo pipefail
           workspace="$(mktemp -d "$RUNNER_TEMP/cqrs-external.XXXXXX")"
           trap 'rm -rf "$workspace"' EXIT
-          if [ "$PACKAGE" = cqrs-transport-cycle ]; then
-            export CQRS_TRANSPORT_TEST_MYSQL_DSN='mysql:host=127.0.0.1;port=3306;dbname=cqrs_transport'
-            export CQRS_TRANSPORT_TEST_MYSQL_USER=root
-            export CQRS_TRANSPORT_TEST_MYSQL_PASSWORD=root
-          fi
           php tests/compatibility/external-packages.php "$PACKAGE" "$workspace" "$PROFILE"

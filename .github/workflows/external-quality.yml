@@ -27,22 +27,7 @@ jobs:
           - cqrs-retry
           - cqrs-lock
           - cqrs-transaction-cycle
-          - cqrs-transport
-          - cqrs-transport-console
-          - cqrs-transport-cycle
-    services:
-      mysql:
-        image: ${{ matrix.package == 'cqrs-transport-cycle' && 'mysql:8.4' || '' }}
-        env:
-          MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: cqrs_transport
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=20
+          - cqrs-queue
     steps:
       - uses: actions/checkout@v7
         with:
@@ -62,11 +47,6 @@ jobs:
           set -euo pipefail
           workspace="$(mktemp -d "$RUNNER_TEMP/cqrs-quality.XXXXXX")"
           trap 'rm -rf "$workspace"' EXIT
-          if [ "$PACKAGE" = cqrs-transport-cycle ]; then
-            export CQRS_TRANSPORT_TEST_MYSQL_DSN='mysql:host=127.0.0.1;port=3306;dbname=cqrs_transport'
-            export CQRS_TRANSPORT_TEST_MYSQL_USER=root
-            export CQRS_TRANSPORT_TEST_MYSQL_PASSWORD=root
-          fi
           XDEBUG_MODE=off php tests/compatibility/external-packages.php "$PACKAGE" "$workspace"
           export CQRS_EXTERNAL_MUTATION_CONTROL_SOURCE="$(php -r '$controls = json_decode(file_get_contents($argv[1]), true, flags: JSON_THROW_ON_ERROR); echo $controls[$argv[2]][0]["source"];' tests/compatibility/external-negative-controls.json "$PACKAGE")"
           cp tests/compatibility/external-mutate.php "$workspace/package/cqrs-mutation.php"
