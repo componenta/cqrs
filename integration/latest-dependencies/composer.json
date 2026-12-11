@@ -6,125 +6,25 @@
     "require": {
         "php": "^8.5.13",
         "componenta/config": "^4.0",
-        "componenta/reflection": "^3.0",
+        "componenta/reflection": "^3.1",
         "componenta/scope": "^1.0",
-        "componenta/http": "^1.0",
-        "componenta/di": "dev-fix/callback-dependency-baseline-2026-11-26",
-        "componenta/cqrs": "dev-fix/callback-dependency-baseline-2026-11-26",
-        "componenta/identity": "dev-fix/callback-dependency-baseline-2026-11-26",
-        "componenta/router": "dev-fix/callback-dependency-baseline-2026-11-26",
-        "componenta/middleware-factory": "dev-fix/callback-dependency-baseline-2026-11-26",
-        "componenta/http-responder": "dev-fix/callback-dependency-baseline-2026-11-26",
-        "componenta/pipeline": "dev-fix/callback-dependency-baseline-2026-11-26",
-        "componenta/mimetype-detector": "dev-fix/callback-dependency-baseline-2026-11-26",
+        "componenta/http": "^2.0",
+        "componenta/di": "^6.0",
+        "componenta/cqrs": "^5.0",
+        "componenta/identity": "^1.2",
+        "componenta/router": "^4.0",
+        "componenta/middleware-factory": "^3.0",
+        "componenta/http-responder": "^3.0",
+        "componenta/pipeline": "^1.1.2",
+        "componenta/mimetype-detector": "^3.0",
         "symfony/lock": "^8.1",
-        "componenta/interceptor": "dev-spec/attribute-callbacks-2026-11-26",
-        "componenta/serialize-interceptor": "dev-spec/attribute-callbacks-2026-11-26",
-        "componenta/cqrs-lock": "dev-spec/attribute-callbacks-2026-11-26",
-        "componenta/cqrs-retry": "dev-spec/attribute-callbacks-2026-11-26",
-        "componenta/http-cache": "dev-spec/attribute-callbacks-2026-11-26",
-        "componenta/policy": "dev-spec/attribute-callbacks-2026-11-26"
+        "componenta/interceptor": "^4.0",
+        "componenta/serialize-interceptor": "^2.0",
+        "componenta/cqrs-lock": "^4.0",
+        "componenta/cqrs-retry": "^4.0",
+        "componenta/http-cache": "^2.0",
+        "componenta/policy": "^4.0"
     },
-    "repositories": [
-        {
-            "type": "git",
-            "url": "https://github.com/componenta/cqrs.git",
-            "only": [
-                "componenta/cqrs"
-            ]
-        },
-        {
-            "type": "git",
-            "url": "https://github.com/componenta/di.git",
-            "only": [
-                "componenta/di"
-            ]
-        },
-        {
-            "type": "git",
-            "url": "https://github.com/componenta/identity.git",
-            "only": [
-                "componenta/identity"
-            ]
-        },
-        {
-            "type": "git",
-            "url": "https://github.com/componenta/router.git",
-            "only": [
-                "componenta/router"
-            ]
-        },
-        {
-            "type": "git",
-            "url": "https://github.com/componenta/middleware-factory.git",
-            "only": [
-                "componenta/middleware-factory"
-            ]
-        },
-        {
-            "type": "git",
-            "url": "https://github.com/componenta/http-responder.git",
-            "only": [
-                "componenta/http-responder"
-            ]
-        },
-        {
-            "type": "git",
-            "url": "https://github.com/componenta/pipeline.git",
-            "only": [
-                "componenta/pipeline"
-            ]
-        },
-        {
-            "type": "git",
-            "url": "https://github.com/componenta/mimetype-detector.git",
-            "only": [
-                "componenta/mimetype-detector"
-            ]
-        },
-        {
-            "type": "git",
-            "url": "https://github.com/componenta/interceptor.git",
-            "only": [
-                "componenta/interceptor"
-            ]
-        },
-        {
-            "type": "git",
-            "url": "https://github.com/componenta/serialize-interceptor.git",
-            "only": [
-                "componenta/serialize-interceptor"
-            ]
-        },
-        {
-            "type": "git",
-            "url": "https://github.com/componenta/cqrs-lock.git",
-            "only": [
-                "componenta/cqrs-lock"
-            ]
-        },
-        {
-            "type": "git",
-            "url": "https://github.com/componenta/cqrs-retry.git",
-            "only": [
-                "componenta/cqrs-retry"
-            ]
-        },
-        {
-            "type": "git",
-            "url": "https://github.com/componenta/http-cache.git",
-            "only": [
-                "componenta/http-cache"
-            ]
-        },
-        {
-            "type": "git",
-            "url": "https://github.com/componenta/policy.git",
-            "only": [
-                "componenta/policy"
-            ]
-        }
-    ],
     "minimum-stability": "stable",
     "prefer-stable": true
 }

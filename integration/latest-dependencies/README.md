@@ -1,32 +1,13 @@
 # Current Componenta dependency integration
 
-This isolated Composer root installs all six callback feature branches:
-Interceptor 4, Serialize Interceptor 2, CQRS Lock 4, CQRS Retry 4, HTTP Cache 2,
-and Policy 4. Their dependency graph uses Config 4, Reflection 3, DI 6, CQRS 5,
-Identity 1.1, Router 3, Middleware Factory 2.1, HTTP Responder 1, Pipeline 1,
-MIME Detector 1, Scope 1, HTTP 1, and Symfony Lock 8.1 together on PHP 8.5.13 or newer. It verifies the
-combined public installation required by the callable attribute integrations.
-
-Config 4, Reflection 3, Scope 1, and HTTP 1 are released packages. DI 6 and CQRS 5
-are development versions. The Identity, Router, Middleware Factory, HTTP
-Responder, Pipeline, and MIME Detector support branches extend their existing compatible major lines to
-accept the latest dependency contracts. They retain their existing public APIs.
-
-All six callback feature versions are also development branches. This root
-explicitly selects their `spec/attribute-callbacks-2026-11-26` sources and the
-eight `fix/callback-dependency-baseline-2026-11-26` support branches through
-package-scoped Git repositories. These names describe development sources;
-they do not imply that the corresponding stable major releases exist.
-
-The Pipeline and MIME Detector branches start from their latest `v1.0.1` sources
-and add Config 4 to the supported Config range. They are explicit root requirements:
-otherwise Composer can select `v1.0.0` because the released `v1.0.1` manifests
-still require Config 1 or 2. The support branches keep their real `1.0.x-dev` identity.
+This isolated Composer project installs the published callback packages together
+on PHP 8.5.13 or newer. It resolves Interceptor 4, Serialize Interceptor 2,
+CQRS Lock 4, CQRS Retry 4, HTTP Cache 2 and Policy 4 with the stable Componenta
+dependency graph.
 
 ## Run the integration
 
-Check out `fix/callback-dependency-baseline-2026-11-26` in this repository, then
-run from the repository root:
+Run these commands from the CQRS repository root.
 
 ```sh
 composer validate --strict
@@ -35,33 +16,13 @@ composer check-platform-reqs --working-dir=integration/latest-dependencies
 php tests/consumer-smoke.php integration/latest-dependencies/vendor/autoload.php
 ```
 
-The consumer smoke test builds a real Config/DI container and checks CQRS
-dispatch, configured services, immutable operation metadata, and result contracts.
-It runs against the consumer's production dependencies without the package's
-development autoload configuration.
 
-This verifies public installation of all fourteen branch packages and the CQRS
-consumer contract. Each feature's own suite verifies its callback behavior.
-The separate legacy prospective external matrix has a different set of consumers
-and is not certified by this graph; see the
-[migration note](../../docs/audits/2026-11-26-legacy-external-compatibility.md).
+The smoke test checks CQRS dispatch, configured services, immutable operation
+metadata and result contracts using the consumer's production autoloader.
+Each callback package covers its own behavior in its test suite. Keep the
+consumer lock file when you need to repeat the resolution exactly.
 
-The consumer installs published branch commits and records them in its lock file.
-The root explicitly opts into each required development branch. Every support
-branch declares its real major through `extra.branch-alias`; the repositories do
-not override versions and the root keeps `minimum-stability: stable`. Scope Git VCS
-repositories to their named package so unrelated packages continue to resolve
-from their normal registry. A normal application can copy these repository and
-require entries into its own root while testing the feature branches. Repository
-definitions in an installed library are not inherited by a consuming project.
-
-Keep the generated lock file in a consuming application when exact repeatability
-is needed. Git transport is used directly so public installation does not depend
-on authenticated GitHub API access. Branch names can advance; the lock records the resolved commit for
-every package. Once the corresponding releases exist, replace the development
-requirements with the real stable major constraints and remove the Git repository entries.
-Do not label Config 4 as Config 3 or Reflection 3 as Reflection 2 to satisfy an
-older constraint.
+## Historical source verification
 
 The 2026-11-26 integration refresh used these published support commits. The
 consumer lock file also records the CQRS checkout and all resolved released packages.

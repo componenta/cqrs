@@ -45,8 +45,7 @@
     "minimum-stability": "stable",
     "extra": {
         "branch-alias": {
-            "dev-main": "5.0.x-dev",
-            "dev-fix/callback-dependency-baseline-2026-11-26": "5.0.x-dev"
+            "dev-main": "5.0.x-dev"
         },
         "componenta": {
             "config-providers": [
