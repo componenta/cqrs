@@ -284,7 +284,7 @@ protected function getFactories(): array
 
 ### 6.2. Разрешение зависимостей с реализациями по умолчанию
 
-Новая Command\Factory\OperationFactoryFactory::__invoke(ContainerInterface $container): OperationFactory.
+Новая Command\Factory\OperationFactoryFactory::__invoke(ContainerValue $container): OperationFactory.
 
 | Условие | Действие |
 | --- | --- |
@@ -292,26 +292,17 @@ protected function getFactories(): array
 | ClockInterface зарегистрирован | Получить и проверить instanceof ClockInterface |
 | UuidFactoryInterface отсутствует | Создать один стандартный UuidFactory |
 | UuidFactoryInterface зарегистрирован | Использовать полученный объект после проверки типа |
-| Зарегистрированное значение равно null или неверного типа | CQRS\Exception\InvalidConfigurationException с id и ожидаемым типом |
+| Зарегистрированное значение равно null или неверного типа | Config\Exception\InvalidContainerValueException с id и ожидаемым типом |
 | has/get выбрасывает исключение | Распространить исходный Throwable |
 
 Пример получения часов с различением отсутствия и ошибочного null:
 
 ~~~php
-$clock = $container->has(ClockInterface::class)
-    ? $container->get(ClockInterface::class)
-    : new UtcClock();
-
-if (!$clock instanceof ClockInterface) {
-    throw new InvalidConfigurationException(sprintf(
-        'Container entry "%s" must implement %s.',
-        ClockInterface::class,
-        ClockInterface::class,
-    ));
-}
+$clock = $container->find(ClockInterface::class) ?? new UtcClock();
+$uuidFactory = $container->find(UuidFactoryInterface::class) ?? new UuidFactory();
 ~~~
 
-Аналогичная проверка для UuidFactoryInterface; не создавать fallback заранее, когда dependency зарегистрирована. Вызовы has/get не оборачивать. Не вводить новый публичный helper ради повторения этих проверок.
+ContainerValue проверяет тип зарегистрированного сервиса. При отсутствии регистрации объект по умолчанию создаётся отложенно.
 
 | Файл | Изменение |
 | --- | --- |
@@ -439,7 +430,7 @@ OperationResult.php — только документация при необх�
 | D04 | get(OperationFactory) и get(OperationFactoryInterface) | Сохранён алиас/общий объект |
 | D05 | Пользовательская фабрика/декоратор | Не заменяются; прежний контракт |
 | D06 | Отсутствует OperationFactoryInterface в ручном вызове CommandBusFactory | Fallback уважает настройки Clock/UUID |
-| D07 | Binding clock или UUID неверного типа/null | InvalidConfigurationException |
+| D07 | Binding clock или UUID неверного типа/null | InvalidContainerValueException |
 | D08 | has/get бросает ошибку | Исходный Throwable |
 | D09 | Повторные dispatch с mutable FrozenClock | Новые отметки; один повторно используемый генератор |
 | D10 | Production consumer | Установка без dev; успешная команда, запрос, UUID Identity и clock |

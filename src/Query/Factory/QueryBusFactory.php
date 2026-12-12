@@ -4,39 +4,19 @@ declare(strict_types=1);
 
 namespace Componenta\CQRS\Query\Factory;
 
-use Componenta\Config\Config;
+use Componenta\Config\ContainerValue;
 use Componenta\CQRS\ConfigKey;
 use Componenta\CQRS\Query\HandleQuery;
 use Componenta\CQRS\Query\Middleware\MiddlewareInterface;
 use Componenta\CQRS\Query\QueryBus;
 use Componenta\CQRS\Exception\InvalidConfigurationException;
-use Psr\Container\ContainerInterface;
 
 final class QueryBusFactory
 {
-    public function __invoke(ContainerInterface $container): QueryBus
+    public function __invoke(ContainerValue $container): QueryBus
     {
-        $config = $container->get(Config::class);
-
-        if (!$config instanceof Config) {
-            throw new InvalidConfigurationException(sprintf(
-                'Container entry "%s" must be a %s instance.',
-                Config::class,
-                Config::class,
-            ));
-        }
-
         $handler = $container->get(HandleQuery::class);
-
-        if (!$handler instanceof HandleQuery) {
-            throw new InvalidConfigurationException(sprintf(
-                'Container entry "%s" must be a %s instance.',
-                HandleQuery::class,
-                HandleQuery::class,
-            ));
-        }
-
-        $middlewareIds = $config->get(ConfigKey::QUERY_MIDDLEWARES, []);
+        $middlewareIds = $container->config->get(ConfigKey::QUERY_MIDDLEWARES, []);
 
         if (!is_array($middlewareIds) || !array_is_list($middlewareIds)) {
             throw new InvalidConfigurationException(sprintf(
@@ -55,18 +35,7 @@ final class QueryBusFactory
                 ));
             }
 
-            $middleware = $container->get($middlewareId);
-
-            if (!$middleware instanceof MiddlewareInterface) {
-                throw new InvalidConfigurationException(sprintf(
-                    'Query middleware service "%s" must implement %s; got %s.',
-                    $middlewareId,
-                    MiddlewareInterface::class,
-                    get_debug_type($middleware),
-                ));
-            }
-
-            $middlewares[] = $middleware;
+            $middlewares[] = $container->get($middlewareId, MiddlewareInterface::class);
         }
 
         return new QueryBus($handler, ...$middlewares);

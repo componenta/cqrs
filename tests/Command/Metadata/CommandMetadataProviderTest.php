@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use Componenta\Config\Config;
+use Componenta\Config\ContainerValue;
+use Componenta\Config\Environment;
 use Componenta\CQRS\Command\Exception\InvalidCommandMetadataException;
 use Componenta\CQRS\Command\Factory\CommandMetadataProviderFactory;
 use Componenta\CQRS\Command\Metadata\ReflectionCommandMetadataProvider;
@@ -48,7 +51,7 @@ final class RepeatedMetadataCommand
 }
 
 it('reads metadata without any command registration and creates fresh nested objects on each lookup', function (): void {
-    $provider = (new CommandMetadataProviderFactory())(new FakeContainer([]));
+    $provider = (new CommandMetadataProviderFactory())(new ContainerValue(new FakeContainer(), new Config([], new Environment([]))));
     $first = $provider->get(new MetadataCommand(), MetadataWithObject::class);
     $first->payload->value = 'changed';
     $second = $provider->get(MetadataCommand::class, MetadataWithObject::class);

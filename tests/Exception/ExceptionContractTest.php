@@ -16,12 +16,12 @@ use Componenta\CQRS\Command\Exception\InvalidListenerException;
 use Componenta\CQRS\Command\Exception\LocatorExceptionInterface;
 use Componenta\CQRS\Command\Exception\OperationAlreadyCompletedException;
 use Componenta\CQRS\Command\Exception\UnsupportedCommandException;
-use Componenta\CQRS\Command\Factory\HandleCommandHandlerFactory;
+use Componenta\CQRS\Command\Factory\CommandBusFactory;
 use Componenta\CQRS\Command\Locator\CommandHandlerLocator;
-use Componenta\CQRS\Command\Locator\CommandHandlerLocatorInterface;
 use Componenta\CQRS\Command\Middleware\HandleCommandHandler;
 use Componenta\CQRS\Command\Operation;
 use Componenta\CQRS\Command\OperationResult;
+use Componenta\CQRS\ConfigKey;
 use Componenta\CQRS\Exception\ExceptionInterface;
 use Componenta\CQRS\Exception\InvalidArgumentException as CqrsInvalidArgumentException;
 use Componenta\CQRS\Exception\InvalidConfigurationException;
@@ -86,7 +86,10 @@ it('classifies errors generated at public CQRS boundaries as package-owned excep
         'invalid batch' => fn () => (new BatchCommandBus(new CommandBus($terminal)))->dispatchMany([$command, 42]),
         'invalid middleware list' => fn () => new CommandBus($terminal, [new stdClass()]),
         'invalid listener declaration' => fn () => new AsCommandListener(' '),
-        'invalid dependency' => fn () => (new HandleCommandHandlerFactory())(new FakeContainer([CommandHandlerLocatorInterface::class => new stdClass()])),
+        'invalid middleware configuration' => fn () => (new CommandBusFactory())(new ContainerValue(
+            new FakeContainer([HandleCommandHandler::class => $terminal]),
+            new Config([ConfigKey::COMMAND_MIDDLEWARES => [' ']], new Environment([])),
+        )),
         'invalid map' => fn () => (new CqrsMapsFactory())(new ContainerValue(new FakeContainer([]), new Config(['cqrs.command_handlers' => null], new Environment([])))),
         'completed operation update' => fn () => $completed->withResult(new OperationResult('again')),
         'completed operation invocation' => fn () => $terminal->handle($completed),
@@ -110,7 +113,7 @@ it('classifies errors generated at public CQRS boundaries as package-owned excep
     ['invalid batch', CqrsInvalidArgumentException::class],
     ['invalid middleware list', CqrsInvalidArgumentException::class],
     ['invalid listener declaration', CqrsInvalidArgumentException::class],
-    ['invalid dependency', InvalidConfigurationException::class],
+    ['invalid middleware configuration', InvalidConfigurationException::class],
     ['invalid map', InvalidCqrsMapException::class],
     ['completed operation update', OperationAlreadyCompletedException::class],
     ['completed operation invocation', OperationAlreadyCompletedException::class],

@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace Componenta\CQRS\Command\Factory;
 
+use Componenta\Config\ContainerValue;
 use Componenta\CQRS\Command\Locator\CommandHandlerLocator;
 use Componenta\CQRS\Command\Locator\CommandHandlerLocatorInterface;
 use Componenta\CQRS\Command\Resolver\CommandNameResolverInterface;
 use Componenta\CQRS\ConfigKey;
 use Componenta\CQRS\Exception\InvalidConfigurationException;
-use Psr\Container\ContainerInterface;
 
 final class CommandHandlerLocatorFactory
 {
-    public function __invoke(ContainerInterface $container): CommandHandlerLocatorInterface
+    public function __invoke(ContainerValue $container): CommandHandlerLocatorInterface
     {
         $maps = $container->get(ConfigKey::MAPS);
 
@@ -24,24 +24,10 @@ final class CommandHandlerLocatorFactory
             ));
         }
 
-        $resolver = null;
-
-        if ($container->has(CommandNameResolverInterface::class)) {
-            $resolver = $container->get(CommandNameResolverInterface::class);
-
-            if (!$resolver instanceof CommandNameResolverInterface) {
-                throw new InvalidConfigurationException(sprintf(
-                    'Container entry "%s" must implement %s.',
-                    CommandNameResolverInterface::class,
-                    CommandNameResolverInterface::class,
-                ));
-            }
-        }
-
         return new CommandHandlerLocator(
             $maps['command_handlers'],
-            $container,
-            $resolver,
+            $container->container,
+            $container->find(CommandNameResolverInterface::class),
         );
     }
 }
