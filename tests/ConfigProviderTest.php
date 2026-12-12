@@ -39,7 +39,7 @@ it('combines registrations from providers and dispatches through the existing co
         }
     };
     $container = registrationContainer($provider('first'), $provider('second'));
-    $bus = $container->get(CommandBusInterface::class);
+    $bus = $container->service(CommandBusInterface::class);
     foreach (['first', 'second'] as $name) {
         $command = new readonly class ($name) implements NamedCommandInterface {
             public function __construct(public string $commandName)
@@ -59,6 +59,6 @@ it('rejects conflicting handler registrations before resolving any handler', fun
         ['message' => 'message', 'service' => 'second', 'method' => '__invoke'],
     ]];
     $container = registrationContainer($first, $second);
-    expect(fn () => $container->get(CommandHandlerLocatorInterface::class))
+    expect(fn () => $container->service(CommandHandlerLocatorInterface::class))
         ->toThrow(\Componenta\DI\Exception\ResolutionException::class, 'message');
 });

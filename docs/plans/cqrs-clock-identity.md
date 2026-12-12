@@ -298,8 +298,8 @@ protected function getFactories(): array
 Пример получения часов с различением отсутствия и ошибочного null:
 
 ~~~php
-$clock = $container->find(ClockInterface::class) ?? new UtcClock();
-$uuidFactory = $container->find(UuidFactoryInterface::class) ?? new UuidFactory();
+$clock = $container->findService(ClockInterface::class) ?? new UtcClock();
+$uuidFactory = $container->findService(UuidFactoryInterface::class) ?? new UuidFactory();
 ~~~
 
 ContainerValue проверяет тип зарегистрированного сервиса. При отсутствии регистрации объект по умолчанию создаётся отложенно.

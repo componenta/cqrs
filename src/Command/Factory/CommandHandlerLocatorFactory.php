@@ -27,7 +27,7 @@ final class CommandHandlerLocatorFactory
         return new CommandHandlerLocator(
             $maps['command_handlers'],
             $container->container,
-            $container->find(CommandNameResolverInterface::class),
+            $container->findService(CommandNameResolverInterface::class),
         );
     }
 }

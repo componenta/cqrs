@@ -8,7 +8,7 @@ composer require componenta/cqrs
 
 Register `Componenta\CQRS\ConfigProvider`. It provides the standard command/query buses, locators, operation factory, metadata provider, and the shared arrays of CQRS registrations.
 
-DI factories accept `Componenta\Config\ContainerValue` from Config 4.1. The buses read their middleware lists from the configuration snapshot. Invalid service types raise `Componenta\Config\Exception\InvalidContainerValueException`. A decorator registered under `HandleCommandHandler::class` must implement `OperationHandlerInterface`.
+DI factories accept `Componenta\Config\ContainerValue` from Config 4.1. Factories use `service()` for required dependencies and `findService()` for optional ones. Locators read registration maps with `get()` because they contain arrays. The buses read their middleware lists from the configuration snapshot. Invalid service types raise `Componenta\Config\Exception\InvalidContainerValueException`. A decorator registered under `HandleCommandHandler::class` must implement `OperationHandlerInterface`.
 
 ## Commands and operations
 

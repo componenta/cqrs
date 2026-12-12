@@ -16,9 +16,9 @@ final class HandleCommandHandlerFactory
     public function __invoke(ContainerValue $container): HandleCommandHandler
     {
         return new HandleCommandHandler(
-            $container->get(CommandHandlerLocatorInterface::class),
-            $container->get(CallableInvokerInterface::class),
-            $container->find(ClockInterface::class) ?? new UtcClock(),
+            $container->service(CommandHandlerLocatorInterface::class),
+            $container->service(CallableInvokerInterface::class),
+            $container->findService(ClockInterface::class) ?? new UtcClock(),
         );
     }
 }

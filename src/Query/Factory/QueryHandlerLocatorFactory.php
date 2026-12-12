@@ -27,7 +27,7 @@ final class QueryHandlerLocatorFactory
         return new QueryHandlerLocator(
             $maps['query_handlers'],
             $container->container,
-            $container->find(QueryNameResolverInterface::class),
+            $container->findService(QueryNameResolverInterface::class),
         );
     }
 }

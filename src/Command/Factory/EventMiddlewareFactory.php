@@ -14,10 +14,10 @@ final class EventMiddlewareFactory
 {
     public function __invoke(ContainerValue $container): EventMiddleware
     {
-        $clock = $container->find(ClockInterface::class) ?? new UtcClock();
+        $clock = $container->findService(ClockInterface::class) ?? new UtcClock();
 
         return new EventMiddleware(
-            $container->get(CommandListenersLocatorInterface::class),
+            $container->service(CommandListenersLocatorInterface::class),
             clock: $clock,
         );
     }

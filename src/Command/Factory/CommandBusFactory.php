@@ -17,7 +17,7 @@ final class CommandBusFactory
 {
     public function __invoke(ContainerValue $container): CommandBus
     {
-        $handler = $container->get(HandleCommandHandler::class, OperationHandlerInterface::class);
+        $handler = $container->service(HandleCommandHandler::class, OperationHandlerInterface::class);
         $middlewareIds = $container->config->get(ConfigKey::COMMAND_MIDDLEWARES, []);
 
         if (!is_array($middlewareIds) || !array_is_list($middlewareIds)) {
@@ -37,10 +37,10 @@ final class CommandBusFactory
                 ));
             }
 
-            $middlewares[] = $container->get($middlewareId, MiddlewareInterface::class);
+            $middlewares[] = $container->service($middlewareId, MiddlewareInterface::class);
         }
 
-        $operationFactory = $container->find(OperationFactoryInterface::class)
+        $operationFactory = $container->findService(OperationFactoryInterface::class)
             ?? (new OperationFactoryFactory())($container);
 
         return new CommandBus(

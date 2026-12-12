@@ -27,7 +27,7 @@ final class CommandListenerLocatorFactory
         return new CommandListenersLocator(
             $maps['command_listeners'],
             $container->container,
-            $container->find(CommandNameResolverInterface::class),
+            $container->findService(CommandNameResolverInterface::class),
         );
     }
 }

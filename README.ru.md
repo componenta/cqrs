@@ -8,7 +8,7 @@ composer require componenta/cqrs
 
 Зарегистрируйте `Componenta\CQRS\ConfigProvider`. Он предоставляет стандартные command/query bus, locators, operation factory, провайдер метаданных и общий сервис массивов регистраций.
 
-Фабрики DI принимают `Componenta\Config\ContainerValue` из Config 4.1. Шины получают списки middleware из снимка конфигурации. При неверном типе сервиса возникает `Componenta\Config\Exception\InvalidContainerValueException`. Декоратор с ключом `HandleCommandHandler::class` должен реализовать `OperationHandlerInterface`.
+Фабрики DI принимают `Componenta\Config\ContainerValue` из Config 4.1. Для обязательных зависимостей фабрики вызывают `service()`, для необязательных — `findService()`. Локаторы получают массивы регистраций через `get()`. Шины получают списки middleware из снимка конфигурации. При неверном типе сервиса возникает `Componenta\Config\Exception\InvalidContainerValueException`. Декоратор с ключом `HandleCommandHandler::class` должен реализовать `OperationHandlerInterface`.
 
 ## Команды и операции
 

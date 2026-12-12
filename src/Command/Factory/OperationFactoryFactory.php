@@ -16,8 +16,8 @@ final class OperationFactoryFactory
     public function __invoke(ContainerValue $container): OperationFactory
     {
         return new OperationFactory(
-            $container->find(ClockInterface::class) ?? new UtcClock(),
-            $container->find(UuidFactoryInterface::class) ?? new UuidFactory(),
+            $container->findService(ClockInterface::class) ?? new UtcClock(),
+            $container->findService(UuidFactoryInterface::class) ?? new UuidFactory(),
         );
     }
 }

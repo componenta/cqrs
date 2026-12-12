@@ -15,7 +15,7 @@ final class QueryBusFactory
 {
     public function __invoke(ContainerValue $container): QueryBus
     {
-        $handler = $container->get(HandleQuery::class);
+        $handler = $container->service(HandleQuery::class);
         $middlewareIds = $container->config->get(ConfigKey::QUERY_MIDDLEWARES, []);
 
         if (!is_array($middlewareIds) || !array_is_list($middlewareIds)) {
@@ -35,7 +35,7 @@ final class QueryBusFactory
                 ));
             }
 
-            $middlewares[] = $container->get($middlewareId, MiddlewareInterface::class);
+            $middlewares[] = $container->service($middlewareId, MiddlewareInterface::class);
         }
 
         return new QueryBus($handler, ...$middlewares);

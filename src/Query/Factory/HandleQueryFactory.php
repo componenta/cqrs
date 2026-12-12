@@ -15,8 +15,8 @@ final class HandleQueryFactory
     public function __invoke(ContainerValue $container): HandleQuery
     {
         return new HandleQuery(
-            $container->get(QueryHandlerLocatorInterface::class),
-            $container->find(CallableInvokerInterface::class) ?? new CallableInvoker(),
+            $container->service(QueryHandlerLocatorInterface::class),
+            $container->findService(CallableInvokerInterface::class) ?? new CallableInvoker(),
         );
     }
 }
