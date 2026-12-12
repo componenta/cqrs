@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 use Componenta\CQRS\Command\Locator\CommandHandlerLocator;
 use Componenta\CQRS\Query\Locator\QueryHandlerLocator;
+use Componenta\CQRS\Tests\Fixture\FakeContainer;
 use Psr\Container\ContainerInterface;
+
+interface CqrsAbstractHandlerDispatch
+{
+    public static function __callStatic(string $name, array $arguments): mixed;
+}
 
 it('preserves callable handler identity and domain exceptions through the shared inspector', function (string $locatorClass, string $invalidClass): void {
     $message = new stdClass();
@@ -38,6 +44,33 @@ it('preserves callable handler identity and domain exceptions through the shared
     [CommandHandlerLocator::class, \Componenta\CQRS\Command\Exception\InvalidHandlerException::class],
     [QueryHandlerLocator::class, \Componenta\CQRS\Query\Exception\InvalidHandlerException::class],
 ]);
+
+it('returns the original callable service for an __invoke descriptor', function (string $locatorClass): void {
+    $message = new stdClass();
+    $handler = new class () {
+        public function __invoke(object $message): object
+        {
+            return $message;
+        }
+    };
+    $map = [stdClass::class => ['service' => 'app.handler', 'method' => '__invoke']];
+
+    foreach ([$handler, $handler(...), [$handler, '__invoke'], 'spl_object_id'] as $service) {
+        $locator = new $locatorClass($map, new FakeContainer(['app.handler' => $service]));
+
+        expect($locator->locateFor($message))->toBe($service);
+    }
+})->with([CommandHandlerLocator::class, QueryHandlerLocator::class]);
+
+it('propagates native abstract dispatch errors for a mapped method', function (string $locatorClass): void {
+    $locator = new $locatorClass(
+        [stdClass::class => ['service' => 'app.handler', 'method' => 'missing']],
+        new FakeContainer(['app.handler' => CqrsAbstractHandlerDispatch::class]),
+    );
+
+    expect(fn () => $locator->locateFor(new stdClass()))
+        ->toThrow(Error::class, 'Cannot call abstract method');
+})->with([CommandHandlerLocator::class, QueryHandlerLocator::class]);
 
 it('does not swallow application autoload failures in a handler specification', function (string $locatorClass): void {
     $message = new stdClass();

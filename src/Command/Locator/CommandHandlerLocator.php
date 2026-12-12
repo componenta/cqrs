@@ -7,14 +7,11 @@ namespace Componenta\CQRS\Command\Locator;
 use Componenta\CQRS\Command\Exception\HandlerNotFoundException;
 use Componenta\CQRS\Command\Exception\InvalidHandlerException;
 use Componenta\CQRS\Command\Resolver\CommandNameResolverInterface;
-use Psr\Container\ContainerInterface;
+use Componenta\CQRS\Internal\HandlerResolver;
 use Componenta\CQRS\Internal\RegistrationNormalizer;
-use Componenta\Reflection\CallableInspector;
+use Psr\Container\ContainerInterface;
 
-/**
- * @phpstan-import-type Handler from RegistrationNormalizer
- * @phpstan-import-type Listener from RegistrationNormalizer
- */
+/** @phpstan-import-type Handler from RegistrationNormalizer */
 final class CommandHandlerLocator implements CommandHandlerLocatorInterface, CommandSupportAwareInterface
 {
     use CommandNameResolution;
@@ -36,36 +33,10 @@ final class CommandHandlerLocator implements CommandHandlerLocatorInterface, Com
     public function locateFor(object $command): callable
     {
         $commandName = $this->resolveCommandName($command);
-        $descriptor = ($this->handlers[$commandName] ?? null);
+        $descriptor = $this->handlers[$commandName]
+            ?? throw new HandlerNotFoundException($commandName);
 
-        if ($descriptor === null) {
-            throw new HandlerNotFoundException($commandName);
-        }
-
-        $handler = $this->container->get($descriptor['service']);
-
-        if ($descriptor['method'] === '__invoke') {
-            $callable = CallableInspector::tryInspect($handler, deferAbstractDispatch: false);
-            if ($callable === null) {
-                throw InvalidHandlerException::serviceNotInvokable(
-                    $descriptor['service'],
-                    $commandName,
-                );
-            }
-
-            return $callable;
-        }
-
-        $callable = CallableInspector::tryInspect([$handler, $descriptor['method']], deferAbstractDispatch: false);
-
-        if ($callable === null) {
-            throw InvalidHandlerException::serviceMethodNotCallable(
-                $descriptor['service'],
-                $descriptor['method'],
-            );
-        }
-
-        return $callable;
+        return HandlerResolver::resolve($this->container, $descriptor, $commandName, InvalidHandlerException::class);
     }
 
     public function supports(object $command): bool

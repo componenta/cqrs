@@ -8,14 +8,11 @@ use Componenta\CQRS\Query\Exception\HandlerNotFoundException;
 use Componenta\CQRS\Query\Exception\InvalidHandlerException;
 use Componenta\CQRS\Query\Resolver\QueryNameResolution;
 use Componenta\CQRS\Query\Resolver\QueryNameResolverInterface;
-use Psr\Container\ContainerInterface;
+use Componenta\CQRS\Internal\HandlerResolver;
 use Componenta\CQRS\Internal\RegistrationNormalizer;
-use Componenta\Reflection\CallableInspector;
+use Psr\Container\ContainerInterface;
 
-/**
- * @phpstan-import-type Handler from RegistrationNormalizer
- * @phpstan-import-type Listener from RegistrationNormalizer
- */
+/** @phpstan-import-type Handler from RegistrationNormalizer */
 final class QueryHandlerLocator implements QueryHandlerLocatorInterface, QuerySupportAwareInterface
 {
     use QueryNameResolution;
@@ -36,36 +33,10 @@ final class QueryHandlerLocator implements QueryHandlerLocatorInterface, QuerySu
     public function locateFor(object $query): callable
     {
         $queryName = $this->resolveQueryName($query);
-        $descriptor = ($this->handlers[$queryName] ?? null);
+        $descriptor = $this->handlers[$queryName]
+            ?? throw new HandlerNotFoundException($query, queryName: $queryName);
 
-        if ($descriptor === null) {
-            throw new HandlerNotFoundException($query, queryName: $queryName);
-        }
-
-        $handler = $this->container->get($descriptor['service']);
-
-        if ($descriptor['method'] === '__invoke') {
-            $callable = CallableInspector::tryInspect($handler, deferAbstractDispatch: false);
-            if ($callable === null) {
-                throw InvalidHandlerException::serviceNotInvokable(
-                    $descriptor['service'],
-                    $queryName,
-                );
-            }
-
-            return $callable;
-        }
-
-        $callable = CallableInspector::tryInspect([$handler, $descriptor['method']], deferAbstractDispatch: false);
-
-        if ($callable === null) {
-            throw InvalidHandlerException::serviceMethodNotCallable(
-                $descriptor['service'],
-                $descriptor['method'],
-            );
-        }
-
-        return $callable;
+        return HandlerResolver::resolve($this->container, $descriptor, $queryName, InvalidHandlerException::class);
     }
 
     public function supports(object $query): bool
