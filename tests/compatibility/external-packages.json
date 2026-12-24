@@ -1,30 +1,30 @@
 {
     "cqrs-app": {
-        "reference": "e110aab95d26884cd05e41c0111b177afd99f401",
+        "reference": "2f6783ed4f9e4f85a398112db2e151f2e045548f",
         "preview": "6.0.x-dev"
     },
     "cqrs-policy": {
-        "reference": "7b11f0ede1681754780f12f1fef47b658a70b7a5",
+        "reference": "19b90968d38107b22e46d8d292838918de357e85",
         "preview": "5.0.x-dev"
     },
     "cqrs-retry": {
-        "reference": "6a8b6998808eda5f8cc5182d99958a157e9e6748",
+        "reference": "c945b4274b5023de1871b89974a6b3bffe56d97b",
         "preview": "5.0.x-dev"
     },
     "cqrs-lock": {
-        "reference": "77c83c15541976e0a90a3243ef2f0ddbbe4d3daa",
+        "reference": "8d2717091445a622709fa50f39b8799bf79c9f27",
         "preview": "5.0.x-dev"
     },
     "cqrs-transaction-cycle": {
-        "reference": "3aa11d37f1ce879f4f41652d8f6738569aeef5d7",
+        "reference": "bab3a5b957aabd3eee2b9f9899a41fc8f4eb4efc",
         "preview": "3.1.x-dev"
     },
     "cqrs-queue": {
-        "reference": "e3e1f67619a131dfc193ebfce7a5f265167105a1",
+        "reference": "5b34176b9988831531f6941074cc78410b1d7824",
         "preview": "1.1.x-dev"
     },
     "queue": {
-        "reference": "215c852c4bb5af631419f2f0995ef175a0ca49b1",
+        "reference": "242c87c8993720a1d3e817a6d3dcb0b66682a94b",
         "preview": "1.1.x-dev"
     }
 }
