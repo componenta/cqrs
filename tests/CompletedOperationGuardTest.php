@@ -10,6 +10,17 @@ use Componenta\CQRS\Tests\Fixture\DecoratedOperation;
 use Componenta\DI\CallableInvokerInterface;
 use Psr\Clock\ClockInterface;
 
+it('marks only the derived operation completed even when the handler returns null', function (): void {
+    $initial = Operation::create(new stdClass());
+    $pending = $initial->withAttribute('trace', 'one');
+    $completed = $pending->withResult(new OperationResult(null));
+
+    expect($initial->isCompleted)->toBeFalse()
+        ->and($pending->isCompleted)->toBeFalse()
+        ->and($completed->isCompleted)->toBeTrue()
+        ->and($completed->withoutAttribute('trace')->isCompleted)->toBeTrue();
+});
+
 it('rejects any completed operation before locating or executing its handler', function (bool $decorated, mixed $value): void {
     $locator = new class implements CommandHandlerLocatorInterface {
         public int $calls = 0;
@@ -71,7 +82,9 @@ it('processes an unfinished operation supplied through an alternative implementa
     };
     $completed = (new HandleCommandHandler($locator))->handle($operation);
 
-    expect($completed->result?->value)->toBe($command)
+    expect($operation->isCompleted)->toBeFalse()
+        ->and($completed->isCompleted)->toBeTrue()
+        ->and($completed->result?->value)->toBe($command)
         ->and($completed->id)->toBe($operation->id)
         ->and($completed->createdAt)->toBe($operation->createdAt)
         ->and($completed->command)->toBe($command)

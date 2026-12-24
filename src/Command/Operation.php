@@ -8,36 +8,29 @@ use Componenta\CQRS\Clock\UtcClock;
 use Componenta\CQRS\Command\Exception\OperationAlreadyCompletedException;
 use DateTimeImmutable;
 use Componenta\CQRS\Exception\InvalidArgumentException;
+use Componenta\CQRS\Internal\MessageAttributes;
 use Componenta\Identity\UuidFactory;
 use Componenta\Identity\UuidInterface;
 
-final readonly class Operation implements OperationInterface
+final class Operation implements OperationInterface
 {
     /** @var array<string, mixed> */
-    public private(set) array $attributes;
+    public private(set) readonly array $attributes;
+
+    public bool $isCompleted { get => $this->result !== null; }
 
     /**
      * @param array<string, mixed> $attributes
      * @throws InvalidArgumentException If an attribute name is invalid.
      */
     public function __construct(
-        public UuidInterface $id,
-        public object $command,
-        public DateTimeImmutable $createdAt,
+        public readonly UuidInterface $id,
+        public readonly object $command,
+        public readonly DateTimeImmutable $createdAt,
         array $attributes = [],
-        public ?OperationResult $result = null,
+        public readonly ?OperationResult $result = null,
     ) {
-        // Copy top-level values, detaching PHP references while validating keys.
-        $snapshot = [];
-        foreach ($attributes as $name => $value) {
-            if (!is_string($name) || trim($name) === '') {
-                throw new InvalidArgumentException(
-                    'Operation attribute names must be non-empty strings.',
-                );
-            }
-            $snapshot[$name] = $value;
-        }
-        $this->attributes = $snapshot;
+        $this->attributes = MessageAttributes::snapshot($attributes, 'Operation attribute names must be non-empty strings.');
     }
 
     /**
@@ -68,7 +61,7 @@ final readonly class Operation implements OperationInterface
 
     public function withResult(OperationResult $result): OperationInterface
     {
-        if ($this->result !== null) {
+        if ($this->isCompleted) {
             throw new OperationAlreadyCompletedException('Operation already has result');
         }
 
@@ -88,7 +81,7 @@ final readonly class Operation implements OperationInterface
 
     public function withAttribute(string $name, mixed $value): OperationInterface
     {
-        self::assertAttributeName($name);
+        MessageAttributes::assertName($name, 'Operation');
 
         return new self(
             id: $this->id,
@@ -101,7 +94,7 @@ final readonly class Operation implements OperationInterface
 
     public function withoutAttribute(string $name): OperationInterface
     {
-        self::assertAttributeName($name);
+        MessageAttributes::assertName($name, 'Operation');
 
         $attributes = $this->attributes;
         unset($attributes[$name]);
@@ -113,21 +106,5 @@ final readonly class Operation implements OperationInterface
             attributes: $attributes,
             result: $this->result,
         );
-    }
-
-    private static function assertAttributeName(string $name): void
-    {
-        if (trim($name) === '') {
-            throw new InvalidArgumentException(
-                'Operation attribute name must be a non-empty string.',
-            );
-        }
-
-        if (!is_string(array_key_first([$name => true]))) {
-            throw new InvalidArgumentException(sprintf(
-                'Operation attribute name "%s" is converted by PHP to an integer array key.',
-                $name,
-            ));
-        }
     }
 }

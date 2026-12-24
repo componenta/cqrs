@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Componenta\CQRS\Command;
 
 use Componenta\CQRS\Exception\InvalidArgumentException;
+use Componenta\CQRS\Internal\MessageAttributes;
 
 /**
  * Command bus decorator that can dispatch multiple commands in sequence.
@@ -23,6 +24,7 @@ final readonly class BatchCommandBus implements CommandBusInterface
 
     /**
      * Dispatches commands sequentially with attributes resolved by command class.
+     * Each selected set is shallow-copied during validation, before the first dispatch.
      *
      * @param iterable<object> $commands
      * @param array<class-string, mixed> $attributes Selected entries must contain arrays; validated before dispatch.
@@ -56,7 +58,12 @@ final readonly class BatchCommandBus implements CommandBusInterface
                 ));
             }
 
-            self::assertAttributes($commandClass, $commandAttributes);
+            if ($commandAttributes !== []) {
+                $commandAttributes = MessageAttributes::snapshot(
+                    $commandAttributes,
+                    sprintf('Attributes for command "%s" must use non-empty string names.', $commandClass),
+                );
+            }
             $batch[] = [$command, $commandAttributes];
         }
 
@@ -67,21 +74,5 @@ final readonly class BatchCommandBus implements CommandBusInterface
         }
 
         return $operations;
-    }
-
-    /**
-     * @param array<array-key, mixed> $attributes
-     * @phpstan-assert array<string, mixed> $attributes
-     */
-    private static function assertAttributes(string $commandClass, array $attributes): void
-    {
-        foreach ($attributes as $name => $_) {
-            if (!is_string($name) || trim($name) === '') {
-                throw new InvalidArgumentException(sprintf(
-                    'Attributes for command "%s" must use non-empty string names.',
-                    $commandClass,
-                ));
-            }
-        }
     }
 }

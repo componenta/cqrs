@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use Componenta\CQRS\Command\BatchCommandBus;
+use Componenta\CQRS\Command\CommandBus;
 use Componenta\CQRS\Command\CommandBusInterface;
+use Componenta\CQRS\Command\Middleware\OperationHandlerInterface;
 use Componenta\CQRS\Command\Operation;
 use Componenta\CQRS\Command\OperationInterface;
 
@@ -96,6 +98,29 @@ it('allows duplicate command classes and applies class attributes to each comman
             $inner->operations[0],
             $inner->operations[1],
         ]);
+});
+
+it('keeps the validated batch attributes when the first handler changes a caller reference', function (): void {
+    $terminal = new class implements OperationHandlerInterface {
+        public string $trace = 'batch';
+
+        public function handle(OperationInterface $operation): OperationInterface
+        {
+            $this->trace = 'changed';
+
+            return $operation;
+        }
+    };
+    $bus = new BatchCommandBus(new CommandBus($terminal));
+    $commands = [new BatchCommandBusDuplicateCommand('one'), new BatchCommandBusDuplicateCommand('two')];
+
+    $operations = $bus->dispatchMany($commands, [
+        BatchCommandBusDuplicateCommand::class => ['trace' => &$terminal->trace],
+    ]);
+
+    expect($terminal->trace)->toBe('changed')
+        ->and($operations[0]->attributes)->toBe(['trace' => 'batch'])
+        ->and($operations[1]->attributes)->toBe(['trace' => 'batch']);
 });
 
 it('rejects malformed selected attributes before dispatching any command', function (array $invalidAttributes): void {

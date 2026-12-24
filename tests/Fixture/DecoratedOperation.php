@@ -15,6 +15,7 @@ final class DecoratedOperation implements OperationInterface
     public UuidInterface $id { get => $this->operation->id; }
     public DateTimeImmutable $createdAt { get => $this->operation->createdAt; }
     public ?OperationResult $result { get => $this->operation->result; }
+    public bool $isCompleted { get => $this->operation->isCompleted; }
     public object $command { get => $this->operation->command; }
 
     /** @var array<string, mixed> */

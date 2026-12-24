@@ -27,7 +27,9 @@ An operation contains:
 - `attributes` with a strict `array<string,mixed>` contract;
 - optional `OperationResult`, whose `processedAt` records synchronous completion.
 
-A non-null `result` marks completion for every `OperationInterface` implementation, even if `result->value` is null. `withResult()` is single-assignment. The terminal command handler rejects a completed operation before looking up or invoking its handler. This guard does not provide distributed idempotency.
+`$operation->isCompleted` is a read-only boolean. Every `OperationInterface` implementation must return `$operation->result !== null`. A new or deferred operation has no result. A synchronous handler that returns `void` or `null` still produces an `OperationResult`, so the returned operation is complete. `withResult()` sets the result once on a new operation. The original stays unchanged.
+
+The terminal command handler rejects a completed operation before looking up or invoking its handler. This guard does not provide distributed idempotency. After a normal dispatch through Componenta Queue, `EnqueueMiddleware::isAsync($operation)` checks for asynchronous mode and the absence of a local result. A worker completes a separate operation.
 
 `createdAt` is deliberately not named `startedAt`: operation creation happens before middleware and is not the same thing as handler execution start. Async transports must not restore producer `createdAt` as a worker execution timestamp.
 
@@ -86,7 +88,7 @@ $operations = $batch->dispatchMany([
 ]);
 ```
 
-Each command is dispatched independently through the wrapped bus and receives its own operation. Explicit `null` (or any non-array value) for a selected class's attributes is rejected before any command runs; a missing class entry defaults to `[]`. Batch execution is sequential, not transactional. Core no longer contains `SequentialMiddleware`; nested `dispatch()` calls use normal reentrant dispatch semantics. Work that must happen after the current command or transaction should use an explicit event, outbox, async transport, or workflow/process manager.
+Each command runs independently through the wrapped bus and receives its own operation. Before the first dispatch, the batch checks the selected attributes and copies their top-level values. Changing a caller reference in one handler cannot change those values for later commands. Nested objects remain shared. A missing class entry defaults to `[]`. An explicit `null` or any other non-array value fails validation. Commands run sequentially without an enclosing transaction. Nested `dispatch()` calls run immediately. Use an event, outbox, or workflow for work that must follow the current command or transaction.
 
 ## Command middleware
 
@@ -236,11 +238,11 @@ $attribute = $metadata->get($command, MyAttribute::class);
 
 The default `ReflectionCommandMetadataProvider` reads the command class independently of handler registration and maps. Each call creates a fresh attribute, including object arguments. An absent attribute or command class returns `null`. The built-in provider uses a bounded cache of reflection descriptors for loaded classes; it never caches attribute instances or their constructor arguments. An unavailable class is checked again on subsequent lookups. Invalid attribute declarations, repeated metadata, or construction failures throw `InvalidCommandMetadataException`; construction failures retain their original cause.
 
-Retry, lock and transport middleware use this provider. Their attributes need no separate registration or compilation.
+Retry and lock middleware use this provider. Their attributes need no separate registration or compilation.
 
 ## Discovery attributes
 
-`componenta/cqrs-app` understands:
+`componenta/cqrs-app` discovers handlers and listeners. With `componenta/cqrs-queue` installed it also registers commands marked with `#[Componenta\CQRS\Queue\Attribute\Async('product.update')]`.
 
 ```php
 #[Componenta\CQRS\Command\Attribute\AsCommandHandler]
@@ -261,9 +263,10 @@ Terminal handlers pass the callable returned by the locator and the message to t
 | `componenta/cqrs-retry` | Retry metadata and middleware |
 | `componenta/cqrs-lock` | Resource locking |
 | `componenta/cqrs-transaction-cycle` | Cycle Database transactions |
-| `componenta/cqrs-transport` | Async transport contracts, serializers, middleware, worker |
-| `componenta/cqrs-transport-cycle` | Cycle Database transport |
-| `componenta/cqrs-transport-console` | Symfony Console worker |
+| `componenta/cqrs-queue` | Publish and handle queued commands with CQRS |
+| `componenta/queue` | Messages, delivery, retries and workers |
+| `componenta/queue-cycle` | Persistent queues backed by Cycle Database |
+| `componenta/queue-console` | Symfony Console commands for workers and failed messages |
 
 ## Verification
 

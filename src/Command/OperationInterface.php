@@ -31,6 +31,9 @@ interface OperationInterface
      */
     public ?OperationResult $result { get; }
 
+    /** True when this operation has a result, including a result with a null value. */
+    public bool $isCompleted { get; }
+
     /** Command associated with this operation. */
     public object $command { get; }
 

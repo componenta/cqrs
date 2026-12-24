@@ -7,11 +7,11 @@ $package = $argv[1] ?? '';
 $workspace = $argv[2] ?? '';
 $profile = $argv[3] ?? 'default';
 $pins = json_decode(file_get_contents(__DIR__ . '/external-packages.json'), true, flags: JSON_THROW_ON_ERROR);
-$cqrsVersion = '5.0.0';
+$cqrsVersion = '5.0.1';
 $minimums = [
     'cqrs-lock' => ['symfony/lock' => '8.1.0'],
     'cqrs-transaction-cycle' => ['cycle/database' => '2.15.0'],
-    'cqrs-queue' => ['componenta/queue' => '1.0.0'],
+    'cqrs-queue' => ['componenta/queue' => '1.1.0'],
 ];
 
 if ($profile !== 'default' && ($profile !== 'minimum' || !isset($minimums[$package]))) {

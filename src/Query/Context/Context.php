@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Componenta\CQRS\Query\Context;
 
 use Componenta\CQRS\Exception\InvalidArgumentException;
+use Componenta\CQRS\Internal\MessageAttributes;
 
 /**
  * Default immutable {@see ContextInterface} - stores attributes in an array.
@@ -23,17 +24,7 @@ final readonly class Context implements ContextInterface
      */
     public function __construct(array $attributes = [])
     {
-        // Copy top-level values, detaching PHP references while validating keys.
-        $snapshot = [];
-        foreach ($attributes as $name => $value) {
-            if (!is_string($name) || trim($name) === '') {
-                throw new InvalidArgumentException(
-                    'Query context attribute names must be non-empty strings.',
-                );
-            }
-            $snapshot[$name] = $value;
-        }
-        $this->attributes = $snapshot;
+        $this->attributes = MessageAttributes::snapshot($attributes, 'Query context attribute names must be non-empty strings.');
     }
 
     public function getAttribute(string $name, mixed $default = null): mixed
@@ -50,7 +41,7 @@ final readonly class Context implements ContextInterface
 
     public function withAttribute(string $name, mixed $value): static
     {
-        self::assertAttributeName($name);
+        MessageAttributes::assertName($name, 'Query context');
 
         return new self([...$this->attributes, $name => $value]);
     }
@@ -62,27 +53,11 @@ final readonly class Context implements ContextInterface
 
     public function withoutAttribute(string $name): static
     {
-        self::assertAttributeName($name);
+        MessageAttributes::assertName($name, 'Query context');
 
         $attributes = $this->attributes;
         unset($attributes[$name]);
 
         return new self($attributes);
-    }
-
-    private static function assertAttributeName(string $name): void
-    {
-        if (trim($name) === '') {
-            throw new InvalidArgumentException(
-                'Query context attribute name must be a non-empty string.',
-            );
-        }
-
-        if (!is_string(array_key_first([$name => true]))) {
-            throw new InvalidArgumentException(sprintf(
-                'Query context attribute name "%s" is converted by PHP to an integer array key.',
-                $name,
-            ));
-        }
     }
 }

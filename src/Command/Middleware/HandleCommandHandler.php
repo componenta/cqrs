@@ -32,7 +32,7 @@ final readonly class HandleCommandHandler implements OperationHandlerInterface
      */
     public function handle(OperationInterface $operation): OperationInterface
     {
-        if ($operation->result !== null) {
+        if ($operation->isCompleted) {
             throw new OperationAlreadyCompletedException('Operation already has result');
         }
 

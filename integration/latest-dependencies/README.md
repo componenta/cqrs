@@ -40,8 +40,8 @@ consumer lock file also records the CQRS checkout and all resolved released pack
 ## Library manifests and CI
 
 CQRS keeps its production requirements at `componenta/config ^4.1`,
-`componenta/reflection ^3.0`, `componenta/di ^6.0`, and
-`componenta/identity ^1.1.0`. Application roots opt into development versions;
+`componenta/reflection ^3.1.2`, `componenta/di ^6.1`, and
+`componenta/identity ^1.3`. Application roots opt into development versions;
 the library does not lower global stability or publish root-only repositories.
 
 The development CI lane checks out immutable DI and Identity commits and places
