@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: componenta/reflection
-          ref: 542c9e5f8c41fa0a145e1a2f4310190d83bc825b
+          ref: bc08244209eb82f9467787f33ad19c16a07ff233
           path: .dependencies/reflection
           persist-credentials: false
       - uses: actions/checkout@v7
