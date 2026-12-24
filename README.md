@@ -277,6 +277,8 @@ composer test:negative
 composer bench
 ```
 
+The [consumer checks](tests/compatibility/external-packages.php) use [pinned revisions](tests/compatibility/external-packages.json) for the application, queue, policy, retry, lock and transaction integrations. The minimum-version jobs install Componenta Lock 2.0.0, Cycle Database 2.24.1 and Queue 1.1.0 in separate workspaces. For policy tests, set `COMPONENTA_TEST_REDIS_PORT` to an isolated local Redis instance. The [negative controls](tests/compatibility/external-negative-controls.json) must cause an assertion failure and pass again after the original source is restored.
+
 CI runs Pest and PHPStan at maximum level on PHP 8.5 and an isolated production-consumer smoke test with minimum supported dependency versions on PHP 8.6. Development CI verifies pinned DI 6 and Config 4.1 compatible Identity source snapshots; release CI installs the declared stable dependencies. The PHPBench suite separates construction, routing, attribute and metadata operations from real DI-backed dispatch. It also measures operation and result creation, UUID generation, the UTC clock, and event creation with propagation stopping. Dependency changes require isolated baseline and candidate installations with matching common dependency versions. Composer audits the full development dependency set for security advisories and enforces a strict production dependency audit.
 
 ### Current dependency integration
