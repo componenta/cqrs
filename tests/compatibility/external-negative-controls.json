@@ -26,12 +26,12 @@
         },
         {
             "label": "reject invalid required map",
-            "source": "src/Factory/CqrsMapsFactory.php",
+            "source": "src/Build/PreparedMap.php",
             "test": "tests/RuntimeMapsTest.php",
             "filter": "rejects invalid registrations in an explicitly required CQRS map",
             "edits": [
                 [
-                    "if ($prepared->isRequired(CqrsBuilder::ARTIFACT_ID)) {",
+                    "if ($prepared->isRequired($id)) {",
                     "if (false) {"
                 ]
             ]
@@ -90,25 +90,25 @@
     "cqrs-retry": [
         {
             "label": "retry eligibility",
-            "source": "src/Command/Middleware/RetryMiddleware.php",
+            "source": "src/Command/Middleware/Internal/CommandRetryCondition.php",
             "test": "tests/Command/Middleware/RetryMiddlewareTest.php",
             "filter": "propagates the original failure without retrying when metadata or eligibility excludes retry",
             "edits": [
                 [
-                    "return $this->isRetryable($failure);",
-                    "return true;"
+                    "? $this->fallback->shouldRetry($attempt)",
+                    "? true"
                 ]
             ]
         },
         {
-            "label": "configured exception matching",
+            "label": "honor the injected retry classifier",
             "source": "src/Command/Middleware/RetryMiddleware.php",
-            "test": "tests/Command/Middleware/RetryMiddlewareTest.php",
-            "filter": "propagates the original failure without retrying when metadata or eligibility excludes retry",
+            "test": "tests/CoreRetryIntegrationTest.php",
+            "filter": "uses the injected core classifier",
             "edits": [
                 [
-                    "static fn (string $exceptionClass): bool => $e instanceof $exceptionClass,",
-                    "static fn (string $exceptionClass): bool => true,"
+                    "new CommandRetryCondition($operation, $retry, $this->condition)",
+                    "new CommandRetryCondition($operation, $retry, new RetryOnException(RetryableExceptionInterface::class))"
                 ]
             ]
         },
@@ -116,23 +116,23 @@
             "label": "minimum retry attempts",
             "source": "src/Retry/Attribute/Retry.php",
             "test": "tests/RetryAttributeTest.php",
-            "filter": "rejects invalid retry attempt and delay configuration",
+            "filter": "rejects nonpositive attempt and elapsed-time limits",
             "edits": [
                 [
-                    "$attempts < 1",
-                    "$attempts < 0"
+                    "$maxAttempts < 1",
+                    "$maxAttempts < 0"
                 ]
             ]
         },
         {
-            "label": "default retry sleep units",
-            "source": "src/Command/Middleware/RetryMiddleware.php",
-            "test": "tests/Command/Middleware/RetryMiddlewareTest.php",
-            "filter": "converts the configured default retry wait from milliseconds into microseconds",
+            "label": "default command retry delay in milliseconds",
+            "source": "src/Retry/Attribute/Retry.php",
+            "test": "tests/CoreRetryIntegrationTest.php",
+            "filter": "executes CQRS retries through an injected shared retry executor",
             "edits": [
                 [
-                    "usleep($milliseconds * 1000);",
-                    "usleep($milliseconds);"
+                    "new FixedBackoff(100)",
+                    "new FixedBackoff(1)"
                 ]
             ]
         }
@@ -145,8 +145,8 @@
             "filter": "holds the real lock throughout nested execution and releases it on success or failure",
             "edits": [
                 [
-                    "                $lock->release();\n            } catch (Throwable $releaseException) {",
-                    "                // Omit lock release.\n            } catch (Throwable $releaseException) {"
+                    "if (!$lease->release()) {",
+                    "if (false) {"
                 ]
             ]
         },
@@ -154,35 +154,35 @@
             "label": "nonzero lock lifetime",
             "source": "src/Lock/Attribute/Lock.php",
             "test": "tests/LockAttributeTest.php",
-            "filter": "rejects non-positive or non-finite lock lifetimes",
+            "filter": "rejects non-positive lease lifetimes",
             "edits": [
                 [
-                    "$ttl <= 0.0",
-                    "$ttl < 0.0"
+                    "$ttlMilliseconds < 1",
+                    "$ttlMilliseconds < 0"
                 ]
             ]
         },
         {
-            "label": "nested main-context lock depth cleanup",
+            "label": "clear main-context ownership after nested dispatch",
             "source": "src/Command/Middleware/Internal/LockExecutionState.php",
             "test": "tests/ResourceLockMiddlewareReentrancyTest.php",
             "filter": "retains independent resource ownership through three nested dispatches in the same execution context",
             "edits": [
                 [
-                    "--$this->main[$key];",
-                    "// Omit depth decrement."
+                    "unset($this->main[$key]);",
+                    "// Keep the stale lease."
                 ]
             ]
         },
         {
-            "label": "nested fiber lock depth cleanup",
+            "label": "clear fiber ownership after nested dispatch",
             "source": "src/Command/Middleware/Internal/LockExecutionState.php",
             "test": "tests/ResourceLockMiddlewareReentrancyTest.php",
             "filter": "retains independent resource ownership through three nested dispatches in the same execution context",
             "edits": [
                 [
-                    "--$locks[$key];",
-                    "// Omit depth decrement."
+                    "unset($locks[$key]);",
+                    "// Keep the stale lease."
                 ]
             ]
         }

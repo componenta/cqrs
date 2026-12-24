@@ -17,6 +17,16 @@ jobs:
   candidate:
     name: Candidate (${{ matrix.package }}, PHP ${{ matrix.php }}, ${{ matrix.profile }})
     runs-on: ubuntu-latest
+    services:
+      redis:
+        image: ${{ matrix.package == 'cqrs-policy' && 'redis:7.4' || '' }}
+        ports:
+          - 6379/tcp
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     strategy:
       fail-fast: false
       matrix:
@@ -53,6 +63,7 @@ jobs:
       - name: Verify pinned consumer sources and releases against the CQRS checkout
         shell: bash
         env:
+          COMPONENTA_TEST_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
           PACKAGE: ${{ matrix.package }}
           PROFILE: ${{ matrix.profile }}
         run: |

@@ -20,6 +20,16 @@ jobs:
     name: Mutation (${{ matrix.package }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      redis:
+        image: ${{ matrix.package == 'cqrs-policy' && 'redis:7.4' || '' }}
+        ports:
+          - 6379/tcp
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     strategy:
       fail-fast: false
       matrix:
@@ -43,6 +53,7 @@ jobs:
       - name: Check external package and run verified mutation workers
         shell: bash
         env:
+          COMPONENTA_TEST_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
           PACKAGE: ${{ matrix.package }}
           XDEBUG_MODE: coverage
         run: |
