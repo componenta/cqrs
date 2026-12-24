@@ -24,13 +24,13 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: componenta/di
-          ref: a01d28d27a9392587525c64a3cf4625546dcb629
+          ref: c18ae1dc4800c6a7e151982021aa768682820d7d
           path: .dependencies/di
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
           repository: componenta/identity
-          ref: e625a27504dc2e7d968a298bdae757d872c2adb6
+          ref: 191517b84f7fa5c8d7fb45e3ff697c1d7f752f0a
           path: .dependencies/identity
           persist-credentials: false
       - uses: shivammathur/setup-php@v2

@@ -4,7 +4,7 @@
         "preview": "6.0.x-dev"
     },
     "cqrs-policy": {
-        "reference": "19248e45baef39bd1b4c9b17925461e919c7d9e6",
+        "reference": "552cd62b31dfd20fc1f39663187a937eea8356c0",
         "preview": "5.0.x-dev"
     },
     "cqrs-retry": {
