@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\CQRS\Benchmarks;
 
+use ArrayObject;
 use Attribute;
 use Componenta\CQRS\Command\CommandBus;
 use Componenta\CQRS\Command\Locator\CommandHandlerLocatorInterface;
@@ -23,6 +24,7 @@ use PhpBench\Attributes\Groups;
 use PhpBench\Attributes\Iterations;
 use PhpBench\Attributes\Revs;
 use PhpBench\Attributes\Warmup;
+use RuntimeException;
 
 #[BeforeMethods('setUp')]
 #[Iterations(5)]
@@ -41,102 +43,110 @@ final class CqrsBench
 
     public function setUp(): void
     {
-        $commandHandler = new HandleCommandHandler(new BenchmarkCommandHandlerLocator());
-        $queryHandler = new HandleQuery(new BenchmarkQueryHandlerLocator());
+        $this->reflectionCommandMetadata = new ReflectionCommandMetadataProvider();
+        $this->command = new BenchmarkCommand('payload');
+        $this->query = new BenchmarkQuery('payload');
 
+        $trace = new ArrayObject();
+        $this->configureBuses($trace);
+        $this->verifyBuses($trace);
+        $this->configureBuses(null);
+    }
+
+    private function configureBuses(?ArrayObject $trace): void
+    {
+        $commandHandler = new HandleCommandHandler(new BenchmarkCommandHandlerLocator($trace));
+        $queryHandler = new HandleQuery(new BenchmarkQueryHandlerLocator($trace));
+        $commandMiddleware = static fn(int $index): BenchmarkCommandMiddleware => new BenchmarkCommandMiddleware($trace, $index);
+        $queryMiddleware = static fn(int $index): BenchmarkQueryMiddleware => new BenchmarkQueryMiddleware($trace, $index);
         $this->commandBusWithoutMiddleware = new CommandBus($commandHandler);
         $this->commandBusWithTwoMiddlewares = new CommandBus(
             $commandHandler,
-            [
-                new BenchmarkCommandMiddleware(),
-                new BenchmarkCommandMiddleware(),
-            ],
+            array_map($commandMiddleware, range(0, 1)),
         );
         $this->commandBusWithEightMiddlewares = new CommandBus(
             $commandHandler,
-            [
-                new BenchmarkCommandMiddleware(),
-                new BenchmarkCommandMiddleware(),
-                new BenchmarkCommandMiddleware(),
-                new BenchmarkCommandMiddleware(),
-                new BenchmarkCommandMiddleware(),
-                new BenchmarkCommandMiddleware(),
-                new BenchmarkCommandMiddleware(),
-                new BenchmarkCommandMiddleware(),
-            ],
+            array_map($commandMiddleware, range(0, 7)),
         );
 
         $this->queryBusWithoutMiddleware = new QueryBus($queryHandler);
-        $this->queryBusWithTwoMiddlewares = new QueryBus(
-            $queryHandler,
-            new BenchmarkQueryMiddleware(),
-            new BenchmarkQueryMiddleware(),
-        );
-        $this->queryBusWithEightMiddlewares = new QueryBus(
-            $queryHandler,
-            new BenchmarkQueryMiddleware(),
-            new BenchmarkQueryMiddleware(),
-            new BenchmarkQueryMiddleware(),
-            new BenchmarkQueryMiddleware(),
-            new BenchmarkQueryMiddleware(),
-            new BenchmarkQueryMiddleware(),
-            new BenchmarkQueryMiddleware(),
-            new BenchmarkQueryMiddleware(),
-        );
+        $this->queryBusWithTwoMiddlewares = new QueryBus($queryHandler, ...array_map($queryMiddleware, range(0, 1)));
+        $this->queryBusWithEightMiddlewares = new QueryBus($queryHandler, ...array_map($queryMiddleware, range(0, 7)));
+    }
 
-        $this->reflectionCommandMetadata = new ReflectionCommandMetadataProvider();
+    private function verifyBuses(ArrayObject $trace): void
+    {
+        foreach ([
+            [$this->benchCommandDispatchWithoutMiddleware(...), $this->benchQueryHandleWithoutMiddleware(...), []],
+            [$this->benchCommandDispatchWithTwoMiddlewares(...), $this->benchQueryHandleWithTwoMiddlewares(...), range(0, 1)],
+            [$this->benchCommandDispatchWithEightMiddlewares(...), $this->benchQueryHandleWithEightMiddlewares(...), range(0, 7)],
+        ] as [$command, $query, $order]) {
+            $trace->exchangeArray([]);
+            $operation = $command();
+            if (!$operation->isCompleted || $operation->command !== $this->command
+                || $operation->result?->value !== 'payload' || $trace->getArrayCopy() !== [...$order, 'handler']
+            ) {
+                throw new RuntimeException('Unexpected command result or middleware order.');
+            }
+            $trace->exchangeArray([]);
+            if ($query() !== 'payload' || $trace->getArrayCopy() !== [...$order, 'handler']) {
+                throw new RuntimeException('Unexpected query result or middleware order.');
+            }
+        }
 
-        $this->command = new BenchmarkCommand('payload');
-        $this->query = new BenchmarkQuery('payload');
+        $metadata = $this->benchReflectionCommandMetadataLookup();
+        if (!$metadata instanceof BenchmarkMetadata || $metadata->transport !== 'bench' || $metadata->delay !== 3) {
+            throw new RuntimeException('Unexpected command metadata.');
+        }
     }
 
     #[Revs(5000)]
     #[Groups(['cqrs', 'command', 'dispatch'])]
-    public function benchCommandDispatchWithoutMiddleware(): void
+    public function benchCommandDispatchWithoutMiddleware(): OperationInterface
     {
-        $this->commandBusWithoutMiddleware->dispatch($this->command);
+        return $this->commandBusWithoutMiddleware->dispatch($this->command);
     }
 
     #[Revs(5000)]
     #[Groups(['cqrs', 'command', 'dispatch', 'middleware'])]
-    public function benchCommandDispatchWithTwoMiddlewares(): void
+    public function benchCommandDispatchWithTwoMiddlewares(): OperationInterface
     {
-        $this->commandBusWithTwoMiddlewares->dispatch($this->command);
+        return $this->commandBusWithTwoMiddlewares->dispatch($this->command);
     }
 
     #[Revs(5000)]
     #[Groups(['cqrs', 'command', 'dispatch', 'middleware'])]
-    public function benchCommandDispatchWithEightMiddlewares(): void
+    public function benchCommandDispatchWithEightMiddlewares(): OperationInterface
     {
-        $this->commandBusWithEightMiddlewares->dispatch($this->command);
+        return $this->commandBusWithEightMiddlewares->dispatch($this->command);
     }
 
     #[Revs(10000)]
     #[Groups(['cqrs', 'query', 'dispatch'])]
-    public function benchQueryHandleWithoutMiddleware(): void
+    public function benchQueryHandleWithoutMiddleware(): mixed
     {
-        $this->queryBusWithoutMiddleware->handle($this->query);
+        return $this->queryBusWithoutMiddleware->handle($this->query);
     }
 
     #[Revs(10000)]
     #[Groups(['cqrs', 'query', 'dispatch', 'middleware'])]
-    public function benchQueryHandleWithTwoMiddlewares(): void
+    public function benchQueryHandleWithTwoMiddlewares(): mixed
     {
-        $this->queryBusWithTwoMiddlewares->handle($this->query);
+        return $this->queryBusWithTwoMiddlewares->handle($this->query);
     }
 
     #[Revs(10000)]
     #[Groups(['cqrs', 'query', 'dispatch', 'middleware'])]
-    public function benchQueryHandleWithEightMiddlewares(): void
+    public function benchQueryHandleWithEightMiddlewares(): mixed
     {
-        $this->queryBusWithEightMiddlewares->handle($this->query);
+        return $this->queryBusWithEightMiddlewares->handle($this->query);
     }
 
     #[Revs(10000)]
     #[Groups(['cqrs', 'command', 'metadata', 'reflection'])]
-    public function benchReflectionCommandMetadataLookup(): void
+    public function benchReflectionCommandMetadataLookup(): ?object
     {
-        $this->reflectionCommandMetadata->get(
+        return $this->reflectionCommandMetadata->get(
             BenchmarkAttributedCommand::class,
             BenchmarkMetadata::class,
         );
@@ -181,32 +191,52 @@ final readonly class BenchmarkQuery
 
 final class BenchmarkCommandHandlerLocator implements CommandHandlerLocatorInterface
 {
+    public function __construct(private ?ArrayObject $trace) {}
+
     public function locateFor(object $command): callable
     {
-        return static fn (BenchmarkCommand $command): string => $command->payload;
+        return function (BenchmarkCommand $command): string {
+            $this->trace?->append('handler');
+
+            return $command->payload;
+        };
     }
 }
 
 final class BenchmarkQueryHandlerLocator implements QueryHandlerLocatorInterface
 {
+    public function __construct(private ?ArrayObject $trace) {}
+
     public function locateFor(object $query): callable
     {
-        return static fn (BenchmarkQuery $query): string => $query->payload;
+        return function (BenchmarkQuery $query): string {
+            $this->trace?->append('handler');
+
+            return $query->payload;
+        };
     }
 }
 
 final readonly class BenchmarkCommandMiddleware implements CommandMiddlewareInterface
 {
+    public function __construct(private ?ArrayObject $trace, private int $index) {}
+
     public function execute(OperationInterface $operation, OperationHandlerInterface $handler): OperationInterface
     {
+        $this->trace?->append($this->index);
+
         return $handler->handle($operation);
     }
 }
 
 final readonly class BenchmarkQueryMiddleware implements QueryMiddlewareInterface
 {
+    public function __construct(private ?ArrayObject $trace, private int $index) {}
+
     public function handle(object $query, ContextInterface $context, callable $next): mixed
     {
+        $this->trace?->append($this->index);
+
         return $next($query, $context);
     }
 }
